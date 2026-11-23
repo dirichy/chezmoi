@@ -759,6 +759,7 @@ Mihomo 配置在 `dot_config/mihomo/config.yaml.tmpl`：
 
 - 订阅 URL 通过 gopass secret 注入
 - Fudan、广告、AI、Apple、Bilibili 等规则 provider
+- `ghfast.top` 在规则首位直连，避免 Spoon 下载经过代理节点时 TLS 握手失败
 - Linux 通过 user service 或手动启动
 - macOS LaunchAgent 直接启动 Mihomo
 
