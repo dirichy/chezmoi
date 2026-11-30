@@ -2,7 +2,30 @@ return {
 	{
 		vim.fn.isdirectory(vim.env.HOME .. "/imselect.nvim/") == 0 and "dirichy/imselect.nvim",
 		dir = vim.fn.isdirectory(vim.env.HOME .. "/imselect.nvim/") == 1 and vim.env.HOME .. "/imselect.nvim",
-		opts = {},
+		opts = {
+			driver = function(opts)
+				if vim.g.neovide then
+					return "neovide"
+				end
+				if require("imselect.util").is_ssh() then
+					return "kitty"
+				end
+				local system = vim.uv.os_uname().sysname
+				if system == "Linux" then
+					if vim.fn.has("wsl") == 1 then
+						return "wsl_winime"
+					else
+						return "fcitx_dbus"
+					end
+				elseif system == "Darwin" then
+					return "fcitx_macos_direct"
+				elseif system == "Windows_NT" then
+					return "winime"
+				else
+					return nil
+				end
+			end,
+		},
 	},
 	{
 		"aserowy/tmux.nvim",
