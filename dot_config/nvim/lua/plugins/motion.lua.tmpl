@@ -2,14 +2,17 @@ return {
 	{
 		vim.fn.isdirectory(vim.env.HOME .. "/flash-any.nvim/") == 0 and "dirichy/flash-any.nvim",
 		dir = vim.fn.isdirectory(vim.env.HOME .. "/flash-any.nvim/") == 1 and vim.env.HOME .. "/flash-any.nvim",
-		build = "make",
-		{{- if eq .inputMethod "tiger"}}
+		branch = "main",
+		version = false,
+		build = "lua/flash-any/compiler.lua",
+		lazy = false,
+{{- if eq .inputMethod "tiger"}}
 		dependencies = { "folke/flash.nvim", "dirichy/flash-any-tiger.nvim" },
 		opts = {
 			sources = {
 				"latin",
 				{ name = "tiger" },
-    {{- else if eq .inputMethod "flypy"}}
+{{- else if eq .inputMethod "flypy"}}
 		dependencies = { "folke/flash.nvim", "dirichy/flash-any-pinyin.nvim" },
 		opts = {
 			sources = {
@@ -21,31 +24,11 @@ return {
 						finals = { { "ing", "in" }, { "eng", "en" }, { "un", "ong" } },
 					},
 				},
-		{{- end }}
+{{- end }}
 			},
+			char = true,
 		},
-		config = function(_, opts)
-			require("flash").setup({
-				modes = {
-					char = {
-						matcher = function(win, state, range)
-							return require("flash-any").char(win, state, range)
-						end,
-						-- multi_line = false, -- 只匹配当前行
-					},
-				},
-			})
-			require("flash-any").setup(opts)
-		end,
 		keys = {
-			{
-				"r",
-				mode = "o",
-				function()
-					require("flash-any").remote()
-				end,
-				desc = "remote flash",
-			},
 			{
 				"<c-s>",
 				mode = { "c" },
@@ -60,7 +43,13 @@ return {
 				function()
 					require("flash-any").jump()
 				end,
-				desc = "flash any",
+			},
+			{
+				"r",
+				mode = "o",
+				function()
+					require("flash-any").remote()
+				end,
 			},
 			{
 				"<leader>/",
@@ -68,6 +57,38 @@ return {
 					require("flash-any").search()
 				end,
 				desc = "Flash Any search",
+			},
+			{
+				"n",
+				mode = { "n", "x", "o" },
+				expr = true,
+				function()
+					return vim.fn.getreg("/") ~= "" and "n" or "<Cmd>lua require('flash-any').search_repeat('n')<CR>"
+				end,
+			},
+			{
+				"N",
+				mode = { "n", "x", "o" },
+				expr = true,
+				function()
+					return vim.fn.getreg("/") ~= "" and "N" or "<Cmd>lua require('flash-any').search_repeat('N')<CR>"
+				end,
+			},
+			{
+				"gn",
+				mode = { "n", "x", "o" },
+				expr = true,
+				function()
+					return vim.fn.getreg("/") ~= "" and "gn" or "<Cmd>lua require('flash-any').search_repeat('gn')<CR>"
+				end,
+			},
+			{
+				"gN",
+				mode = { "n", "x", "o" },
+				expr = true,
+				function()
+					return vim.fn.getreg("/") ~= "" and "gN" or "<Cmd>lua require('flash-any').search_repeat('gN')<CR>"
+				end,
 			},
 		},
 	},

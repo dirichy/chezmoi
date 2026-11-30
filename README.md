@@ -293,9 +293,9 @@ macOS 主要依赖通过 Homebrew 安装：
 
 两平台的 `shell` 模块都包含日常工具 `ripgrep`（`rg`）、`tree`、`bat`、`bottom`（`btm`）、`uv`、`duf`、`dust`、`wget`，以及 ZIP、7-Zip 和 Zstandard 压缩工具（Linux 包名为 `7zip`，macOS 为 `sevenzip`）。这些工具随所有非 `custom` / `skip` profile 安装；`custom` 需选择 `shell` 模块。
 
-两平台的 `shell` 模块还包含 `msmtp`、`thefuck`、`wakeonlan`、`aria2` 和 `bypy`。Linux 的 bypy 使用 AUR 包；macOS 没有 Homebrew 官方 formula，由 `uv tool install bypy` 安装到隔离环境，命令放在 `~/.local/bin`，不修改系统 Python。
+两平台的 `shell` 模块还包含 `msmtp`、`thefuck`、`wakeonlan`、`aria2` 和 `bypy`。Linux 的 bypy 使用 AUR 包；macOS 没有 Homebrew 官方 formula，由 `uv tool install bypy` 安装到隔离环境，命令放在 `~/.local/bin`，不修改系统 Python。百度网盘辅助脚本声明了 bypy 依赖，使用 `uv run --script` 运行；首次运行可能需要下载依赖，无需激活环境。
 
-两平台的 `shell` 模块还安装 Neovim 当前配置使用的格式化和检查工具：StyLua、isort、Black、rustfmt（随 Rust 安装）、prettierd、shfmt、ClangFormat、ShellCheck、Hadolint、Luacheck、markdownlint、Ruff、yamllint 和 tex-fmt。默认启用的语言服务也通过全局包管理器安装：texlab、LuaLS、Pyright、JSON、Marksman、Dockerfile、Docker Compose、Bash 和 clangd。Linux 的 Compose 服务使用 npm 全局安装到 `~/.local`，其余使用系统包；macOS 使用 Homebrew，clangd 使用已有工具链在 PATH 中提供的版本；需要特定版本时自行调整 PATH 或在 `~/.local/bin` 中链接。Neovim 直接调用 `clangd`，不探测或回退到其他版本。语言服务配置用 `:help lspconfig-all` 查阅，formatter、linter 和调试器等工具可搜索 [Mason Registry 网页目录](https://mason-registry.dev/registry/list)。LTeX+（`ltex-ls-plus`）随其他 LSP 自动安装；Linux 使用 AUR 的 `ltex-ls-plus-bin`，macOS 使用 Homebrew 的 `ltex-ls-plus`。Linux 的 prettierd、tex-fmt 和 hadolint-bin 使用 AUR 包，需要支持 AUR 的安装命令。
+两平台的 `shell` 模块还安装 Neovim 当前配置使用的格式化和检查工具：StyLua、isort、Black、rustfmt（随 Rust 安装）、prettierd、shfmt、ClangFormat、ShellCheck、Hadolint、Luacheck、markdownlint、Ruff、yamllint 和 tex-fmt。默认启用的语言服务也通过全局包管理器安装：texlab、LuaLS、Pyright、JSON、Marksman、Dockerfile、Docker Compose、Bash 和 clangd。Linux 的 Compose 服务使用 npm 全局安装到 `~/.local`，其余使用系统包；macOS 使用 Homebrew，clangd 使用已有工具链在 PATH 中提供的版本；需要特定版本时自行调整 PATH 或在 `~/.local/bin` 中链接。Neovim 直接调用 `clangd`，不探测或回退到其他版本。Neovim 不再加载 Mason；语言服务配置用 `:help lspconfig-all` 查阅，formatter、linter 和调试器等工具可搜索 [Mason Registry 网页目录](https://mason-registry.dev/registry/list)。LTeX+（`ltex-ls-plus`）随其他 LSP 自动安装，仍用 `<leader>tc` 手动启用；Linux 使用 AUR 的 `ltex-ls-plus-bin`，macOS 使用 Homebrew 的 `ltex-ls-plus`。Linux 的 prettierd、tex-fmt 和 hadolint-bin 使用 AUR 包，需要支持 AUR 的安装命令。
 
 Yazi 的 Starship、MediaInfo、DuckDB、ouch、Word/PDF/SVG 预览和回收站插件依赖也随 `shell` 安装，包括 `pandoc`、`poppler`、`resvg`、`trash-cli`、FFmpeg 和 ImageMagick；Linux 的 GVfs/磁盘挂载后端放在 `system` 模块。macOS 的 `trash-cli` 管理 Freedesktop 回收站，与 Finder 回收站分开；当前删除操作仍使用 Yazi 默认行为。Neovim 的图片处理共用 ImageMagick，macOS 图片粘贴另安装 `pngpaste`，Linux Wayland 剪贴板由 `desktop` 模块的 `wl-clipboard` 提供。
 
@@ -382,6 +382,14 @@ Linux 桌面以 Hyprland 为主，入口是：
 - 针对 QQ、微信、Sioyek、mpv、pavucontrol 等窗口规则
 - `keyd.lua` 支持按当前窗口动态调整 keyd 绑定
 - 双系统配置nopasswd后可以一键切系统。需要免密sudo执行grub-reboot和reboot。
+
+Sunshine 固定捕获 `SUNSHINE` 虚拟输出，提供 `expand`、`mirror`、`reverse-mirror` 和 `only` 四种布局。空闲及应用 undo 时使用镜像：真实屏恢复为独立输出，再把虚拟屏镜像到真实屏，不占用独立的鼠标区域或工作区。Hyprland 会把虚拟屏上的工作区整体迁移回真实屏。这里不采用远处停放或空闲禁用；禁用的输出不会出现在 Wayland 输出列表中，无法被 Sunshine 的 wlr 后端枚举。
+
+`hl.monitor()` 只登记规则。布局控制按实际状态分阶段推进：先确认真实屏已启用且解除镜像；独立串流确认虚拟屏的分辨率、刷新率已就绪后，才禁用真实屏或设置反向镜像；恢复镜像时确认镜像关系及尺寸、缩放正确后才完成。`only` 的过渡阶段先把虚拟屏放在真实屏下方，等真实屏禁用后才移到原点；退出时先让出真实屏的位置再恢复，避免独立输出短暂重叠产生警告。Lua 控制器每 100 ms 检查，最多等待 10 秒，新请求取消旧的切换。输入校验、布局判断、重试、超时和成功后的状态保存、重载恢复都在 `sunshine.lua` 中。`sunshine_pre` 是 Lua IPC 入口，通过 `hyprctl repl` 提交请求并等待对应请求的完成状态（最长 12 秒）；不解析显示器 JSON、不重复布局判断。独立入口进程负责等待，避免阻塞 Hyprland 的事件循环。Linux apps 模块包含运行入口所需的 Lua 解释器。
+
+`output_name = SUNSHINE` 使用稳定名称，不依赖会随禁用/启用变化的 Wayland registry ID。Sunshine 在应用 prep hook 之前已有一次采集/编码器探测，因此仍需真实屏在空闲时可供探测；全部真实屏断开时的冷启动不在此方案的保证范围内。
+
+这里的恢复时机是 Sunshine 执行应用 undo hook；只断开客户端但保留应用会话时，不保证触发恢复。
 
 相关服务：
 
@@ -564,6 +572,7 @@ Neovim 配置在 `dot_config/nvim`：
 - LSP、completion、treesitter、debug、UI、LaTeX、Neorg、LeetCode、Firenvim 等插件分组
 - Treesitter 缺失 parser 时异步安装，完成后自动启用相关缓冲区的高亮、折叠和缩进
 - 支持 LuaRocks 路径
+- lazydev 的 Homebrew Lua 库路径使用 `HOMEBREW_PREFIX`，未设置时使用 `/opt/homebrew`，仅在目录存在时添加；启动时无需调用 `brew --prefix`
 - `PROF=1 nvim` 可启用 snacks profiler
 
 Kitty 的 scrollback 使用 [kitty-scrollback.nvim](https://github.com/mikesmithgh/kitty-scrollback.nvim)，
@@ -801,7 +810,7 @@ SSH 配置在 `dot_ssh/config.tmpl`：
 
 - `hyprmonitor`: 读取当前 Hyprland monitor 字段
 - `qq` : Linux QQ/Hyprland wrapper
-- `sioyek`: 强制 Sioyek 使用 xcb
+- `sioyek`: 原生版使用 xcb；失败时回退到 Flatpak，通过文档 portal 转发文件参数
 - `sunshine_pre`: Sunshine 启动前显示器布局处理
 - `toggle_proxy`: macOS 网络代理开关
 - `tmux-notify`: tmux 桌面与 msmtp 邮件通知，按事件每 30 分钟去重
@@ -924,3 +933,11 @@ bash -n path/to/script.sh
 - macOS 默认 Apple Silicon Homebrew 路径 `/opt/homebrew`。
 - 代理地址来自 `proxy.address`；启用 proxy 模块时默认 `127.0.0.1:7890`。
 - 部分个人设备名和主机名写在 SSH/Hyprland 配置中。
+
+## 配置测试
+
+macOS 安装另有 [GitHub Actions 验证](ignore/tests/install-macos/README.md)：在 Apple Silicon runner 上真实安装核心依赖、执行 init/apply 和重复安装，再启动 Mihomo，通过它访问 HTTPS、下载并安装一个命令行程序，最后检查代理停止后请求确实失败。push 和 PR 默认验证核心链路；手动触发可加桌面软件包安装。这条核心链路不需要辅助功能授权，窗口控制和按键重映射仍属于独立的桌面验证。
+
+`./ignore/tests/test.sh` 按依赖文件的内容变化，只重跑受影响且尚未通过的测试组；首次运行会跑全套。用 `--dry-run` 查看重跑原因、`--list` 查看依赖关系，或用 `--all` 强制全量验证。也可指定组，例如 `./ignore/tests/test.sh proxy services`。测试结果缓存位于仓库内 Git 忽略的 `ignore/tests/.cache/`，测试配置仍在临时目录中隔离执行。
+
+分组、依赖维护和独立集成测试说明见 [测试文档](ignore/tests/README.md)。
