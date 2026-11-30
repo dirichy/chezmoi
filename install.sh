@@ -170,7 +170,7 @@ step() {
 }
 
 install_packages() {
-    bash "$source_dir/ignore/bin/dotfiles-packages" ${cm_options[@]+"${cm_options[@]}"}
+    bash "$source_dir/ignore/bin/dotfiles-packages" --system-only ${cm_options[@]+"${cm_options[@]}"}
 }
 
 setup_identity() {
@@ -192,7 +192,7 @@ install_dependencies=0
 if confirm 'Install missing packages for the configured profile/modules?'; then
     install_dependencies=1
     # Identity enrollment requires SSH/GPG/gopass before optional applications.
-    step 'Install core dependencies' env INSTALL_MODULES=core bash "$source_dir/ignore/bin/dotfiles-packages" ${cm_options[@]+"${cm_options[@]}"}
+    step 'Install core dependencies' env INSTALL_MODULES=core bash "$source_dir/ignore/bin/dotfiles-packages" --system-only ${cm_options[@]+"${cm_options[@]}"}
 fi
 if [[ $identity == 1 ]]; then
     step 'Prepare device keys and password store' setup_identity
@@ -202,6 +202,9 @@ if [[ $install_dependencies == 1 ]]; then
 fi
 # Normal apply owns all repeatable maintenance, including future run_* additions.
 step 'Apply configuration and maintenance' "${cm[@]}" apply --keep-going
+if [[ $plugins == 1 ]]; then
+    step 'Initialize application resources' bash "$source_dir/ignore/bin/dotfiles-packages" --resources-only ${cm_options[@]+"${cm_options[@]}"}
+fi
 
 if ((failure_count)); then
     printf '\nInstallation finished with failures:\n' >&2

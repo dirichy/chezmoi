@@ -29,7 +29,7 @@
    ```
 
 3. 按 init 提示选择 profile、模块、软件包安装命令、日常代理和下载模式。临时安装代理不会写入配置；日常代理可以填写本机 Mihomo 的 `127.0.0.1:7890`。按 [Secrets](#secrets) 流程生成本机密钥、由旧设备授权密码库，并核对个人 SSH、代理和硬件设置；缺失 secret 会使用默认值，补齐后需再次 apply。
-4. 安装入口用于新机器的一次性引导：安装核心依赖、准备设备 SSH/GPG 密钥并克隆/验证密码库、补装所选模块依赖，再执行 `chezmoi apply --keep-going`。资源初始化、Git hook 和用户服务检查由 apply 的维护脚本负责；后续能力更新也走 apply，无需重跑安装入口。安装失败会在最后汇总，按提示补装依赖或重试 apply。
+4. 安装入口用于新机器的一次性引导：安装核心依赖、准备设备 SSH/GPG 密钥并克隆/验证密码库、补装所选模块依赖，再执行 `chezmoi apply --keep-going`。apply 负责 Git hook 和用户服务检查，安装入口随后初始化已部署应用的资源。后续通过 `chezmoi x packages` 补装依赖和应用资源。安装失败会在最后汇总，按提示补装依赖或重试 apply。
 
    ```bash
    chezmoi init                  # 之后需要重新生成配置、询问新增选项时
@@ -247,11 +247,11 @@ command = "{{ joinPath .chezmoi.sourceDir "ignore" "bin" "gopass-safe" }}"
 | SSH/GPG 设备身份、密码库加入 | 首次安装；后续 `chezmoi x identity` | 等待 GitHub / 旧设备授权，检查解密后才成功 |
 | 缺失依赖检查 | `run_onchange_before`，依赖清单 / 检查逻辑变化时 | 只警告，不安装、不提权 |
 | 仓库 Git hook | `run_once_before`，首次 apply | 失败警告 |
-| 应用资源初始化 | `run_onchange_after`，相关配置 / 初始化逻辑变化时 | 失败返回错误，下次 apply 重试；`--keep-going` 继续其他步骤 |
+| 应用资源初始化 | 手动运行 `chezmoi x packages`；首次安装时在 apply 后执行 | 汇总失败，继续初始化其他应用 |
 | 用户服务检查与协调 | `run_after`，每次 apply | 需要改变时确认；失败警告 |
 | chezmoi 管理的外部资源 | external 的缓存 / 刷新周期 | 由 chezmoi 报告下载失败 |
 
-后续依赖缺失时运行 `chezmoi x packages`，只检查用 `chezmoi x packages --check`。其他 shell 可直接运行仓库内 `ignore/bin/dotfiles-packages`。这些入口与首次安装共用包清单和逐包检测逻辑。
+后续依赖缺失时运行 `chezmoi x packages`，只检查系统依赖用 `chezmoi x packages --check`，只初始化已部署应用的资源用 `chezmoi x packages --resources-only`。其他 shell 可直接运行仓库内 `ignore/bin/dotfiles-packages`。这些入口与首次安装共用包清单和逐包检测逻辑。
 
 入口只要求 Bash 和 curl/wget，可在安装 chezmoi、运行 init 之前执行。已有 chezmoi、仓库与 init 数据会复用；`--source` 选择已有 checkout，`--repo` 选择初始化来源。安装选项沿用 `[data.install]`，`INSTALL_PROFILE` / `INSTALL_MODULES` / `INSTALL_COMMAND` / `INSTALL_ADMIN` 仍可临时覆盖。
 
@@ -261,7 +261,7 @@ command = "{{ joinPath .chezmoi.sourceDir "ignore" "bin" "gopass-safe" }}"
 
 软件资源使用各自的初始化流程：Antidote 下载缺失的 Zsh 插件，Lazy 安装缺失的 Neovim 插件，`ya pkg install` 安装 Yazi 包，`mihomo -t` 初始化并验证配置；不启动桌面应用窗口。部分语言服务器 / 按文件类型触发的解析器仍需按使用需求安装。原版 Mihomo 的下载网络由它自身决定，不保证使用 shell HTTP 代理；需要临时局域网 HTTP 代理下载 Geo 时，使用默认的 chezmoi 下载模式。
 
-`--yes` 可用于非交互安装（包括接受服务协调），`--skip-plugins`、`--skip-services`、`--skip-hooks` 只跳过本次安装中的对应维护，`--skip-identity` 跳过本次设备授权，下次普通 apply 仍可执行。入口始终调用普通 `apply --keep-going`，因此未来新增的维护脚本也自动纳入。失败后补包用 `chezmoi x packages`，重试资源初始化用 `chezmoi apply --keep-going`；无需重跑安装入口。`--config`、`--destination`、`--cache`、`--state` 支持独立目录，测试均使用隔离配置和模拟命令。
+`--yes` 可用于非交互安装（包括接受服务协调），`--skip-plugins`、`--skip-services`、`--skip-hooks` 只跳过本次安装中的对应维护，`--skip-identity` 跳过本次设备授权，下次普通 apply 仍可执行。入口始终调用普通 `apply --keep-going`，因此未来新增的维护脚本也自动纳入。补包或重试资源初始化用 `chezmoi x packages`。`--config`、`--destination`、`--cache`、`--state` 支持独立目录，测试均使用隔离配置和模拟命令。
 
 Linux 安装脚本默认按当前发行版给出安装命令，例如 Arch/Manjaro 使用 `paru -S --needed --noconfirm --skipreview`，Debian/Ubuntu 使用 `sudo apt-get install -y`，Fedora 使用 `sudo dnf install -y`。其它发行版可以在 init 时填写 `install.command`，例如 `sudo apk add` 或 `sudo xbps-install -Sy`。安装会逐包执行，单个包失败不会中断整个 module，最终汇总所有失败并返回非零状态。
 
@@ -782,7 +782,7 @@ Geo 使用与 Zsh 相同的 `downloads.preferChezmoi` 选项：
 
 不再使用专用 Geo 下载 helper、manifest 或启动包装。HTTP 403 等下载错误由 external 按 HTTP 状态处理；`chezmoi apply --keep-going` 可继续其他目标，最终保留失败状态。切换模式不会主动删除已有数据库，复制配置时也可把已有数据库一起复制。
 
-Mihomo 的原生下载不保证使用安装 shell 的 `http_proxy` / `https_proxy`。首次安装需要临时局域网 HTTP 代理下载 Geo 时，使用默认的 chezmoi 模式；选择软件自管模式后，external 完全不下载 Geo，apply 的资源维护脚本调用 `mihomo -t` 让它自行初始化，不偷偷切回 external。临时代理地址只属于安装入口的进程环境，不写入 `geox-url` 或日常代理设置。
+Mihomo 的原生下载不保证使用安装 shell 的 `http_proxy` / `https_proxy`。首次安装需要临时局域网 HTTP 代理下载 Geo 时，使用默认的 chezmoi 模式；选择软件自管模式后，external 完全不下载 Geo，`chezmoi x packages` 调用 `mihomo -t` 让它自行初始化。临时代理地址只属于安装入口的进程环境，不写入 `geox-url` 或日常代理设置。
 
 Hammerspoon 另有官方收录的 [SpoonInstall](https://www.hammerspoon.org/Spoons/SpoonInstall.html)，它自身也是需先安装的 Spoon，`hs.loadSpoon()` 只负责加载。当前只使用两个 Spoon，继续由 external 中的小循环管理，暂不为了模式切换再引入管理器。
 

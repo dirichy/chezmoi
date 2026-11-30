@@ -94,8 +94,8 @@ class RunnerTests(unittest.TestCase):
             return {name for name, patterns in dependencies.items()
                     if any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns)}
 
-        self.assertEqual(affected("dot_config/nvim/lua/plugins/lsp.lua"), {"maintenance", "render"})
-        self.assertEqual(affected("dot_config/nvim/lua/plugins/keymap.lua"), {"maintenance", "render"})
+        self.assertEqual(affected("dot_config/nvim/lua/plugins/lsp.lua"), {"render"})
+        self.assertEqual(affected("dot_config/nvim/lua/plugins/keymap.lua"), {"render"})
         self.assertEqual(affected("ignore/bin/rime-deploy"), {"rime-deploy", "render"})
         self.assertEqual(affected("README.md"), set())
         self.assertEqual(affected(".chezmoitemplates/surfingkeys/scripts/test.js"), {"render"})
