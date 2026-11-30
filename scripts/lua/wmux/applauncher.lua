@@ -12,7 +12,7 @@ if hs or arg and arg[1] == "karabiner" then
 		local result = os.execute("test -d " .. string.format("%q", path))
 		return result == true or result == 0
 	end
-	local menu
+	local menu = menu_apps[1]
 	for _, app in ipairs(menu_apps) do
 		if app_exists(app) then
 			menu = app

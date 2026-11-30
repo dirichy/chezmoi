@@ -58,7 +58,7 @@
 | Linux 输入法 | 在 Fcitx5 中启用 Rime / 所选方案并重新部署，启动 Fcitx5 |
 | Linux 代理 | 自行启动 Mihomo 或配置服务 |
 | Linux 硬件功能 | 使用手机 idle 探测时配置 `l2ping` 权限，否则调整 `hypridle.conf`；按需配置 DDC / 背光设备权限、GRUB 启动项及 sudo 权限 |
-| macOS 桌面 | 启动 Hammerspoon、Karabiner，授予辅助功能 / 输入监控等所需权限，按需开启登录启动；安装 Alfred 5 或修改 Cmd-Space 绑定 |
+| macOS 桌面 | 启动 Hammerspoon、Karabiner，授予辅助功能 / 输入监控等所需权限，按需开启登录启动；Cmd-Space 按 Alfred 6、Alfred 5、Raycast、Look 的顺序查找 `/Applications`，均未找到时默认使用 Alfred 6 |
 | macOS 输入法 | 安装 `/Library/Input Methods/Fcitx5.app`，在系统设置中启用，准备 Rime 词库并部署 |
 | macOS 窗口管理 | `desktop` 模块安装 Yabai；授权并手动启动，配置 scripting addition / sudo 权限。改用 AeroSpace 时另行安装 |
 | macOS 系统代理 | 在网络设置中设置代理，或使用 `toggle_proxy` |
