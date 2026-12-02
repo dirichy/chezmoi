@@ -41,16 +41,7 @@ return {
 	},
 	{
 		"stevearc/conform.nvim",
-		event = "CmdlineEnter",
-		keys = {
-			{
-				"<leader>F",
-				function()
-					require("conform").format({ bufnr = 0 })
-				end,
-				desc = "Format Code",
-			},
-		},
+		lazy = true,
 		config = function()
 			require("conform").setup({
 				formatters = {
@@ -118,12 +109,6 @@ return {
 						return formatter_by_name[real_filetype] or {}
 					end,
 				},
-			})
-			vim.api.nvim_create_autocmd("BufWritePre", {
-				pattern = "*",
-				callback = function(args)
-					require("conform").format({ bufnr = args.buf })
-				end,
 			})
 		end,
 	},
