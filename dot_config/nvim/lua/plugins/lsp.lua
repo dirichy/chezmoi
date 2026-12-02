@@ -16,6 +16,8 @@ return {
 		event = { "BufReadPost", "BufWritePost", "InsertLeave" },
 		config = function()
 			local lint = require("lint")
+			-- Neovim provides vim as a global in Lua configurations and plugins.
+			vim.list_extend(lint.linters.luacheck.args, { "--globals", "vim" })
 			lint.linters.later = {
 				cmd = "later",
 				stdin = true,
