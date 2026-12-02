@@ -22,6 +22,9 @@ return {
 			preset = "enter",
 			["<enter>"] = {
 				function()
+					return require("pairwise.api").enter()
+				end,
+				function()
 					vim.schedule(function()
 						require("luasnip").expand()
 					end)
@@ -76,7 +79,7 @@ return {
 			},
 			accept = {
 				auto_brackets = {
-					blocked_filetypes = { "gotmpl" },
+					enabled = false,
 				},
 			},
 		},
@@ -107,13 +110,19 @@ return {
 		-- elsewhere in your config, without redefining it, due to `opts_extend`(
 		snippets = { preset = "luasnip" },
 		sources = {
-			default = { "lsp", "path", "snippets", "buffer", "nvimtex", "math", "vimoi" },
+			default = { "lsp", "path", "snippets", "buffer", "nvimtex", "math", "vimoi", "pairwise" },
 			providers = {
 				vimoi = {
 					module = "vimoi.blink",
 					score_offset = 1,
 					name = "vimoi",
 				},
+				pairwise = {
+					name = "Pairwise",
+					module = "pairwise.autopair.blink",
+					score_offset = 1000,
+				},
+
 				-- nerdfont = {
 				-- 	module = "blink-nerdfont",
 				-- 	name = "Nerd Fonts",

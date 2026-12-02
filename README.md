@@ -570,6 +570,7 @@ Neovim 配置在 `dot_config/nvim`：
 - `lazy.nvim` 自动 bootstrap
 - Lua 模块化配置：options/keymaps/autocmds/plugins
 - LSP、completion、treesitter、debug、UI、LaTeX、Neorg、LeetCode、Firenvim 等插件分组
+- pairwise.nvim 负责括号补全、surround 和文本对象，并接入 Blink / LuaSnip；优先使用 `~/pairwise.nvim`，目录不存在时由 lazy.nvim 安装 `dirichy/pairwise.nvim`
 - Treesitter 缺失 parser 时异步安装，完成后自动启用相关缓冲区的高亮、折叠和缩进
 - 支持 LuaRocks 路径
 - lazydev 的 Homebrew Lua 库路径使用 `HOMEBREW_PREFIX`，未设置时使用 `/opt/homebrew`，仅在目录存在时添加；启动时无需调用 `brew --prefix`

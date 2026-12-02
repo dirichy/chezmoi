@@ -1,79 +1,87 @@
 return {
 	{
-		"kylechui/nvim-surround",
-		version = "*", -- Use for stability; omit to use `main` branch for the latest features
-		event = "VeryLazy",
-		config = function()
-			local config = require("nvim-surround.config")
-			require("nvim-surround").setup({
-				surrounds = {
-					["b"] = {
-						add = function()
-							return { "\\{", "\\}" }
-						end,
-						find = "\\%b{}",
-						delete = "^(\\{)().-(\\})()$",
-					},
-					["B"] = {
-						add = function()
-							return { "\\left\\{", "\\right\\}" }
-						end,
-						find = "\\left\\%b{}",
-						delete = "^(\\left\\{)().-(\\right\\})()$",
-					},
-					["`"] = {
-						add = { "`", "'" },
-						find = "%b`'",
-						delete = "^(`)().*(')()$",
-					},
-					["e"] = {
-						add = function()
-							local result = config.get_input("Enter the environment name: ")
-							if result then
-								return { { "\\begin{" .. result .. "}" }, { "\\end{" .. result .. "}" } }
-							end
-						end,
-						find = function()
-							return config.get_selection({ motion = "ae" })
-						end,
-						delete = "^(\\begin%b{})().*(\\end%b{})()$",
-					},
-					["m"] = {
-						add = function()
-							local result = config.get_input(
-								"Enter math environment type, (j=\\(\\) t=\\[\\] e=equation default=j): "
-							)
-							local mathtype = {
-								j = { "\\(", "\\)" },
-								t = { "\\[", "\\]" },
-								e = { { "\\begin{equation}", "" }, { "\\end{equation}", "" } },
-							}
-							if result and mathtype[result] then
-								return mathtype[result]
-							else
-								return mathtype.j
-							end
-						end,
-						find = function()
-							return config.get_selection({
-								motion = "am",
-							})
-						end,
-						delete = function()
-							return config.get_selections({ char = "m", pattern = "^(\\%(%s*\n*)().*(\\%)%s*\n*)()$" })
-								or config.get_selections({ char = "m", pattern = "^(\\%[%s*\n*)().*(\\%]%s*\n*)()$" })
-								or config.get_selections({
-									char = "m",
-									pattern = "^(\\begin%b{}%s*\n*)().*(\\end%b{}%s*\n*)()$",
-								})
-								or config.get_selections({ char = "m", pattern = "^(%$%$%s*\n*)().*(%$%$%s*\n*)()" })
-								or config.get_selections({ char = "m", pattern = "^(%$%s*\n*)().*(%$%s*\n*)()" })
-						end,
-					},
-				},
-			})
+		vim.fn.isdirectory(vim.env.HOME .. "/pairwise.nvim/") == 0 and "dirichy/pairwise.nvim",
+		dir = vim.fn.isdirectory(vim.env.HOME .. "/pairwise.nvim/") == 1 and vim.env.HOME .. "/pairwise.nvim",
+		opts = { autopair = { balance_bytes = 10000, engine = "luasnip", blink_completion = true } },
+		init = function()
+			vim.g.loaded_matchit = 1
 		end,
 	},
+	-- {
+	-- 	"kylechui/nvim-surround",
+	-- 	version = "*", -- Use for stability; omit to use `main` branch for the latest features
+	-- 	event = "VeryLazy",
+	-- 	config = function()
+	-- 		local config = require("nvim-surround.config")
+	-- 		require("nvim-surround").setup({
+	-- 			surrounds = {
+	-- 				["b"] = {
+	-- 					add = function()
+	-- 						return { "\\{", "\\}" }
+	-- 					end,
+	-- 					find = "\\%b{}",
+	-- 					delete = "^(\\{)().-(\\})()$",
+	-- 				},
+	-- 				["B"] = {
+	-- 					add = function()
+	-- 						return { "\\left\\{", "\\right\\}" }
+	-- 					end,
+	-- 					find = "\\left\\%b{}",
+	-- 					delete = "^(\\left\\{)().-(\\right\\})()$",
+	-- 				},
+	-- 				["`"] = {
+	-- 					add = { "`", "'" },
+	-- 					find = "%b`'",
+	-- 					delete = "^(`)().*(')()$",
+	-- 				},
+	-- 				["e"] = {
+	-- 					add = function()
+	-- 						local result = config.get_input("Enter the environment name: ")
+	-- 						if result then
+	-- 							return { { "\\begin{" .. result .. "}" }, { "\\end{" .. result .. "}" } }
+	-- 						end
+	-- 					end,
+	-- 					find = function()
+	-- 						return config.get_selection({ motion = "ae" })
+	-- 					end,
+	-- 					delete = "^(\\begin%b{})().*(\\end%b{})()$",
+	-- 				},
+	-- 				["m"] = {
+	-- 					add = function()
+	-- 						local result = config.get_input(
+	-- 							"Enter math environment type, (j=\\(\\) t=\\[\\] e=equation default=j): "
+	-- 						)
+	-- 						local mathtype = {
+	-- 							j = { "\\(", "\\)" },
+	-- 							t = { "\\[", "\\]" },
+	-- 							e = { { "\\begin{equation}", "" }, { "\\end{equation}", "" } },
+	-- 						}
+	-- 						if result and mathtype[result] then
+	-- 							return mathtype[result]
+	-- 						else
+	-- 							return mathtype.j
+	-- 						end
+	-- 					end,
+	-- 					find = function()
+	-- 						return config.get_selection({
+	-- 							motion = "am",
+	-- 						})
+	-- 					end,
+	-- 					delete = function()
+	-- 						return config.get_selections({ char = "m", pattern = "^(\\%(%s*\n*)().*(\\%)%s*\n*)()$" })
+	-- 							or config.get_selections({ char = "m", pattern = "^(\\%[%s*\n*)().*(\\%]%s*\n*)()$" })
+	-- 							or config.get_selections({
+	-- 								char = "m",
+	-- 								pattern = "^(\\begin%b{}%s*\n*)().*(\\end%b{}%s*\n*)()$",
+	-- 							})
+	-- 							or config.get_selections({ char = "m", pattern = "^(%$%$%s*\n*)().*(%$%$%s*\n*)()" })
+	-- 							or config.get_selections({ char = "m", pattern = "^(%$%s*\n*)().*(%$%s*\n*)()" })
+	-- 					end,
+	-- 				},
+	-- 			},
+	-- 		})
+	-- 	end,
+	-- },
 	{
 		"monaqa/dial.nvim",
 		keys = {
@@ -231,14 +239,14 @@ return {
 			{ "=P", "<Plug>(YankyPutBeforeFilter)", desc = "Put Above and Reindent" },
 		},
 	},
-	{
-		"echasnovski/mini.ai",
-		event = { "BufNewFile", "BufRead" },
-		config = function()
-			local ai = require("mini.ai")
-			ai.setup()
-		end,
-	},
+	-- {
+	-- 	"echasnovski/mini.ai",
+	-- 	event = { "BufNewFile", "BufRead" },
+	-- 	config = function()
+	-- 		local ai = require("mini.ai")
+	-- 		ai.setup()
+	-- 	end,
+	-- },
 	{
 		"numToStr/Comment.nvim",
 		-- event = "VeryLazy",
