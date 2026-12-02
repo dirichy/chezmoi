@@ -209,8 +209,6 @@ return {
 						require("telescope.builtin").diagnostics()
 					end, "[F]ind [D]iagnostics")
 
-					nmap("K", vim.lsp.buf.hover, "Hover Documentation")
-
 					nmap("<leader>wa", vim.lsp.buf.add_workspace_folder, "[W]orkspace [A]dd Folder")
 					nmap("<leader>wr", vim.lsp.buf.remove_workspace_folder, "[W]orkspace [R]emove Folder")
 					nmap("<leader>wl", function()

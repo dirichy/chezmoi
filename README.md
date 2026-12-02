@@ -567,6 +567,8 @@ Tmux 配置在 `dot_config/tmux`：
 
 Neovim 配置在 `dot_config/nvim`：
 
+- Normal 模式 `K` 按上下文查看信息：help/man 使用原生查询，Oil 预览文件，已加载且暂停的 DAP 在当前栈帧文件中显示运行时值，gotmpl 使用 vimoi，其余优先 LSP hover；没有 hover 服务时先显示光标处诊断，再回退到原生 `keywordprg`。上下文判断不会加载 DAP 或 Oil，仅实际使用对应功能时加载所需模块。Visual 模式 `K` 仍向上移动选区。
+
 - `lazy.nvim` 自动 bootstrap
 - Lua 模块化配置：options/keymaps/autocmds/plugins
 - LSP、completion、treesitter、debug、UI、LaTeX、Neorg、LeetCode、Firenvim 等插件分组
