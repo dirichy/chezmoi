@@ -6,16 +6,19 @@ return {
 		version = false,
 		build = "lua/flash-any/compiler.lua",
 		lazy = false,
-{{- if eq .inputMethod "tiger"}}
-		dependencies = { "folke/flash.nvim", "dirichy/flash-any-tiger.nvim" },
+		dependencies = {
+			"folke/flash.nvim",
+			"dirichy/flash-any-emoji.nvim",
+			"dirichy/flash-any-latex.nvim",
+			"dirichy/flash-any-nerdfont.nvim",
+			{{ if eq .inputMethod "tiger" }}"dirichy/flash-any-tiger.nvim"{{ else }}"dirichy/flash-any-pinyin.nvim"{{end}},
+		},
 		opts = {
 			sources = {
 				"latin",
-				{ name = "tiger" },
-{{- else if eq .inputMethod "flypy"}}
-		dependencies = { "folke/flash.nvim", "dirichy/flash-any-pinyin.nvim" },
-		opts = {
-			sources = {
+				{{ if eq .inputMethod "tiger" -}}	
+		    "tiger",
+				{{ else if eq .inputMethod "flypy" -}} 
 				{
 					name = "pinyin",
 					scheme = "flypy",
@@ -24,7 +27,10 @@ return {
 						finals = { { "ing", "in" }, { "eng", "en" }, { "un", "ong" } },
 					},
 				},
-{{- end }}
+        {{ end -}}
+        "nerdfont",
+				"emoji",
+				"latex",
 			},
 			char = true,
 		},

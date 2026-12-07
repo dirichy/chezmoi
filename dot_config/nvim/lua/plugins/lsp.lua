@@ -16,6 +16,8 @@ return {
 		event = { "BufReadPost", "BufWritePost", "InsertLeave" },
 		config = function()
 			local lint = require("lint")
+			-- Neovim provides vim as a global in Lua configurations and plugins.
+			vim.list_extend(lint.linters.luacheck.args, { "--globals", "vim" })
 			lint.linters.later = {
 				cmd = "later",
 				stdin = true,
@@ -206,8 +208,6 @@ return {
 					nmap("<leader>fd", function()
 						require("telescope.builtin").diagnostics()
 					end, "[F]ind [D]iagnostics")
-
-					nmap("K", vim.lsp.buf.hover, "Hover Documentation")
 
 					nmap("<leader>wa", vim.lsp.buf.add_workspace_folder, "[W]orkspace [A]dd Folder")
 					nmap("<leader>wr", vim.lsp.buf.remove_workspace_folder, "[W]orkspace [R]emove Folder")

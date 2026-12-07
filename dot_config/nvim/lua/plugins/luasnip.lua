@@ -228,8 +228,15 @@ return {
 		luasnip.setup(opts)
 		require("luasnip.loaders.from_lua").lazy_load({ paths = { "~/.config/nvim/LuaSnip" } })
 		vim.api.nvim_create_autocmd("User", {
+			group = vim.api.nvim_create_augroup("UserLuaSnipUndo", { clear = true }),
 			pattern = "LuasnipPreExpand",
-			command = "let &undolevels = &undolevels",
+			callback = function()
+				local snippet = require("luasnip").session.event_node
+				if snippet and rawget(snippet, "pairwise") == true then
+					return
+				end
+				vim.o.undolevels = vim.o.undolevels
+			end,
 		})
 		require("luasnip").filetype_extend("markdown_inline", { "markdown" })
 	end,
