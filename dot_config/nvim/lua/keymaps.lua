@@ -1,6 +1,7 @@
 local util = require("util")
 -- Key mappings --
 local map = vim.keymap.set
+require("config.format").setup()
 --Let search forward or backward the 'n' and 'N' behave samely.
 map("n", "n", "'Nn'[v:searchforward].'zv'", { expr = true, desc = "Next Search Result" })
 map("x", "n", "'Nn'[v:searchforward]", { expr = true, desc = "Next Search Result" })
@@ -59,7 +60,7 @@ map({ "n" }, "<leader>qq", function()
 	vim.cmd([[qa]])
 end, { desc = "Quit" })
 --Toggles
-map("n", "<leader>uc", util.opt_toggle_fun("conceallevel", 2, 0, "conceal"), { desc = "Toggle Conceal" })
+map("n", "<leader>uc", require("config.conceal").toggle, { desc = "Toggle source / rendered view" })
 map("n", "<leader>up", util.opt_toggle_fun("paste", true, false, "paste"), { desc = "Toggle Paste" })
 map("n", "<leader>uw", util.opt_toggle_fun("wrap", true, false, "wrap"), { desc = "Toggle Wrap" })
 

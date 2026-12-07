@@ -15,7 +15,7 @@ function M.show()
 	-- Inspect loaded modules without triggering lazy.nvim's module loader.
 	local oil = package.loaded["oil"]
 	if ft == "oil" and oil then
-		return oil.open_preview()
+		return require("oil.actions").preview.callback()
 	end
 
 	local dap = package.loaded["dap"]
@@ -30,7 +30,10 @@ function M.show()
 	end
 
 	if ft == "gotmpl" then
-		return require("vimoi.api").hover()
+		local ok, lsp = pcall(require, "vimoi.lsp")
+		if ok then
+			return lsp.hover()
+		end
 	end
 
 	if #vim.lsp.get_clients({ bufnr = buf, method = "textDocument/hover" }) > 0 then

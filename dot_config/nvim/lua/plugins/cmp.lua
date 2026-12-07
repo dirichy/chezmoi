@@ -4,6 +4,20 @@ return {
 	dependencies = { "L3MON4D3/LuaSnip", "MahanRahmati/blink-nerdfont.nvim" },
 
 	event = { "InsertEnter", "CmdlineEnter" },
+	keys = {
+		{
+			"<leader>us",
+			function()
+				local trigger = require("blink.cmp.config").signature.trigger
+				trigger.enabled = not trigger.enabled
+				if not trigger.enabled then
+					require("blink.cmp").hide_signature()
+				end
+				vim.notify("Automatic signature help: " .. (trigger.enabled and "on" or "off"))
+			end,
+			desc = "Toggle automatic signature help",
+		},
+	},
 	-- use a release tag to download pre-built binaries
 	version = "*",
 	-- AND/OR build from source, requires nightly: https://rust-lang.github.io/rustup/concepts/channels.html#working-with-nightly-rust
@@ -14,6 +28,7 @@ return {
 	---@module 'blink.cmp'
 	---@type blink.cmp.Config
 	opts = {
+		signature = { enabled = true },
 		-- 'default' for mappings similar to built-in completion
 		-- 'super-tab' for mappings similar to vscode (tab to accept, arrow keys to navigate)
 		-- 'enter' for mappings similar to 'super-tab' but with 'enter' to accept
@@ -114,8 +129,8 @@ return {
 			providers = {
 				vimoi = {
 					module = "vimoi.blink",
-					score_offset = 1,
-					name = "vimoi",
+					score_offset = 100,
+					name = "Vimoi",
 				},
 				pairwise = {
 					name = "Pairwise",
@@ -158,5 +173,14 @@ return {
 			},
 		},
 	},
+	config = function(_, opts)
+		if not pcall(require, "vimoi.blink") then
+			opts.sources.default = vim.tbl_filter(function(name)
+				return name ~= "vimoi"
+			end, opts.sources.default)
+			opts.sources.providers.vimoi = nil
+		end
+		require("blink.cmp").setup(opts)
+	end,
 	opts_extend = { "sources.default" },
 }

@@ -567,7 +567,13 @@ Tmux 配置在 `dot_config/tmux`：
 
 Neovim 配置在 `dot_config/nvim`：
 
-- Normal 模式 `K` 按上下文查看信息：help/man 使用原生查询，Oil 预览文件，已加载且暂停的 DAP 在当前栈帧文件中显示运行时值，gotmpl 使用 vimoi，其余优先 LSP hover；没有 hover 服务时先显示光标处诊断，再回退到原生 `keywordprg`。上下文判断不会加载 DAP 或 Oil，仅实际使用对应功能时加载所需模块。Visual 模式 `K` 仍向上移动选区。
+- Normal 模式 `K` 按上下文查看信息：help/man 使用原生查询，Oil 使用原生 preview action 打开预览，再按 `K` 关闭当前条目的预览；已加载且暂停的 DAP 在当前栈帧文件中显示运行时值，gotmpl 使用 vimoi，其余优先 LSP hover；没有 hover 服务时先显示光标处诊断，再回退到原生 `keywordprg`。上下文判断不会加载 DAP 或 Oil，仅实际使用对应功能时加载所需模块。Visual 模式 `K` 仍向上移动选区。
+- LSP 服务器设置在 `lua/config/lsp_servers.lua`，按键和能力启用在 `lua/config/lsp.lua`，nvim-lint 独立放在 `lua/plugins/lint.lua`。语言服务器继续由全局包管理器提供；用 `:checkhealth vim.lsp` 查看启用、附加情况和缺失命令。
+- LSP 配置要求 Neovim 0.12+。支持的服务器附加后自动开启 inlay hints、停留时引用高亮和 linked editing；`<leader>uh` 切换当前 buffer 的 inlay hints，并记住选择，后续客户端附加不重置。CodeLens 默认不显示，避免引用数量占用独立虚拟行；`<leader>ul` 切换当前 buffer 的 CodeLens，`<leader>cl` 执行。语义高亮由 Neovim 默认管理；功能是否有结果取决于服务器支持。LuaLS 不再全局声明 `vim` 或固定 LuaJIT，Neovim 类型交给 lazydev，项目差异放在项目配置中。
+- `<leader>uc` 切换当前 buffer 的原文/渲染视图：联动原生 conceal、render-markdown 的 buffer 渲染和 CsvView 表格视图；nvimtex 公式 conceal/虚拟替换随 `conceallevel` 联动刷新。同一 buffer 的所有窗口一起切换，再次按下恢复原先的 conceallevel、concealcursor 和已启用的 renderer，不会开启原先手动关闭的插件。未加载的插件会跳过；LSP hints、诊断、图片和独立预览窗口不参与。
+- 常用 LSP 按键：`gd` 定义、`gD` 声明、`gi`/`gri` 实现、`gy`/`grt` 类型定义、`grr`/`<leader>fr` 引用、`grn`/`<leader>rn` 重命名、Normal/Visual 模式 `gra`/`<leader>ca` code action、`gO` 文档符号、Insert 模式 `<C-s>` 手动查看签名、`<leader>cl` 执行 CodeLens。Blink 默认自动显示签名帮助，用 `<leader>us` 切换自动弹出，作用于当前会话所有 buffer，不影响手动查看。`<leader>uh` 切换的 inlay hints 是代码行内的参数名、类型等辅助标注；`gO` 列出当前文件中的函数、类、变量等符号，便于跳转。按键直接绑定公开的 `vimoi.lsp` 函数，无 Vimoi 时绑定原生 LSP；跳转结果展示由对应实现决定。
+- Vimoi 在启动时加载，优先使用 `~/vimoi.nvim`，否则安装 `dirichy/vimoi.nvim`。模板 LSP 通过公开 API 映射到宿主 LSP，同时开启模板 inlay hints 和语义高亮；不在 gotmpl source 上直接启动宿主服务器。`lua/config/format.lua` 统一管理 `<leader>F` 和保存格式化，通过 `format.formatter` 回调接入同步 Conform，缺少 formatter 时回退到 LSP。使用 Vimoi 时手动格式化为 interactive、保存时为 atomic；无 Vimoi 时普通文件仍由 Conform 格式化，模板跳过自动格式化。K 保留上下文 hover 和诊断 fallback，Blink 自动省略不可用的 Vimoi source。
+- Vimoi 按键：`<leader>cf` 选文件、`<leader>ct` 切换 source/target、`<leader>cd` 对比、`<leader>cp` 预览、`<leader>cr` 刷新、`<leader>cx` 取消任务。Blink 的 Vimoi source 优先级为 100；保留原有 `completion.mask = false` 设置。更新插件后可运行 `:checkhealth vimoi` 检查依赖，完整接口见 `:help vimoi-setup` 和 `:help vimoi.lsp`。
 
 - `lazy.nvim` 自动 bootstrap
 - Lua 模块化配置：options/keymaps/autocmds/plugins
