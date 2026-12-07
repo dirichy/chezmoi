@@ -74,6 +74,9 @@ elif command == 'execute-template':
         print('Fixture')
     elif '.email' in template:
         print('fixture@example.invalid')
+    elif 'install-app-resources' in template:
+        assert (source / '.applied').exists()
+        print('printf "resources\\n" >> "$TEST_STEPS"')
     elif 'install-common' in template:
         print('#!/bin/sh')
         print('printf "packages\\\\n" >> "$TEST_STEPS"')
@@ -151,6 +154,14 @@ assert result.returncode == 0, result
 assert not any(item["command"] in ("bootstrap-download", "init") for item in events), events
 assert any(item["command"] == "apply" for item in events), events
 assert all(item[field] == "1" for item in events for field in ("skip_services", "skip_apps", "skip_hooks", "services_yes"))
+
+# Bootstrap initializes resources after configuration lands unless explicitly skipped.
+(source / ".applied").unlink()
+steps.write_text("")
+result = subprocess.run([arg for arg in command if arg != "--skip-plugins"],
+                        env=env, capture_output=True, text=True)
+assert result.returncode == 0, result
+assert steps.read_text().splitlines() == ["packages", "packages", "resources"], steps.read_text()
 
 # Package failure must not prevent the independent apply step, but the installer reports failure.
 (source / ".packages-ready").unlink()

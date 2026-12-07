@@ -2,8 +2,12 @@
 # Shared manual package installation/check entry. Daily apply uses check-only mode.
 set -euo pipefail
 
+mode=all
+case ${1:-} in
+    --check|--system-only|--resources-only) mode=${1#--}; shift ;;
+esac
 check=false
-if [[ ${1:-} == --check ]]; then check=true; shift; fi
+[[ $mode != check ]] || check=true
 source_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 case $(uname -s) in
     Linux) platform=linux ;;
@@ -12,6 +16,17 @@ case $(uname -s) in
 esac
 work=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-packages.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-chezmoi --source "$source_dir" "$@" execute-template \
-    "{{ includeTemplate \"install-common\" (dict \"config\" . \"platform\" \"$platform\" \"checkOnly\" $check) }}" >"$work/packages.sh"
-bash "$work/packages.sh"
+cm=(chezmoi --source "$source_dir" "$@")
+run_template() {
+    "${cm[@]}" execute-template "$1" >"$work/run.sh" || return
+    bash "$work/run.sh"
+}
+
+failed=0
+if [[ $mode != resources-only ]]; then
+    run_template "{{ includeTemplate \"install-common\" (dict \"config\" . \"platform\" \"$platform\" \"checkOnly\" $check) }}" || failed=1
+fi
+if [[ $mode == all || $mode == resources-only ]] && [[ ${DOTFILES_SKIP_APP_INIT:-} != 1 ]]; then
+    run_template '{{ includeTemplate "install-app-resources" . }}' || failed=1
+fi
+exit "$failed"

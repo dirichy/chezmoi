@@ -18,10 +18,10 @@ done
 for list in "$desktop_list" "$headless_list" "$skip_list"; do
     assert_ignored "$list" 'install.sh' 'standalone installer stays out of the destination'
     assert_ignored "$list" '.github/workflows/install-lan.yml' 'CI workflows stay out of the destination'
-    for path in install-core-linux.sh install-core-macos.sh install-packages-linux.sh install-packages-macos.sh; do
+    for path in install-core-linux.sh install-core-macos.sh install-packages-linux.sh install-packages-macos.sh prepare-app-resources.sh; do
         assert_ignored "$list" "$path" 'apply does not install packages'
     done
-    for path in configure-chezmoi-git-hooks.sh reconcile-user-services.sh check-dependencies.sh prepare-app-resources.sh; do
+    for path in configure-chezmoi-git-hooks.sh reconcile-user-services.sh check-dependencies.sh; do
         assert_managed "$list" "$path" 'apply manages routine maintenance'
     done
 done
