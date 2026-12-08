@@ -343,6 +343,15 @@ function M.action(candidate, env)
 end
 
 function M.func(input, segment, env)
+	-- / 空格沿用原有标点首选，分类菜单仍可追加助记键或选择进入。
+	if input == "/" then
+		local context = env.engine.context
+		local text = context:get_option("ascii_punct") and "/"
+			or (context:get_option("full_shape") and "／" or "、")
+		local candidate = Candidate("punct", segment.start, segment._end, text, "")
+		candidate.quality = 110
+		yield(candidate)
+	end
 	local list, node = entries(input, env)
 	node = node or (env.symbol_aliases or {})[input]
 	if node and node.phrases then

@@ -41,6 +41,12 @@ function M.func(key, env)
 		end
 		local result = symbol_menu.handle_key(key, env)
 		if result == 1 then return result end
+		-- 桌面分号兼作功能前缀和二选键；双按时优先上屏标点。
+		if env.command_prefix == ";" and context.input == ";" and key.keycode == 0x3b then
+			env.engine:commit_text(context:get_option("ascii_punct") and ";" or "；")
+			context:clear()
+			return 1
+		end
 		result = menu_selection.select(key, env)
 		if result == 1 then return result end
 		if context.input == env.command_prefix and key.keycode >= string.byte("a") and key.keycode <= string.byte("z") then

@@ -99,7 +99,7 @@ with tempfile.TemporaryDirectory(prefix="radical-", dir=temporary) as directory:
         *[(schema, keys, expected)
           for schema in ("tiger", "tiger_full", "rime_ice", "rime_ice_full")
           for keys, expected in (
-              ("/\v", "←"), ("/\v\v", "commit:←"),
+              ("/\v", "commit:、"), ("/\v\v", "commit:、"),
               ("/greek\v", "α"), ("/greek\v\v", "commit:α"),
               ("/greek\f\f", "commit:α"), ("/trademark\v", "commit:™"),
               ("/main\v", "commit:TEST-MAIN"), ("/main\f", "commit:TEST-MAIN"),
@@ -140,8 +140,8 @@ with tempfile.TemporaryDirectory(prefix="radical-", dir=temporary) as directory:
         ("rime_ice", "/dc", "prefix:二"),
         ("tiger", "/dm", time.strftime("%B")),
         ("rime_ice_full", "/dw", "prefix:周"),
-        ("tiger", "/", "箭头"),
-        ("rime_ice", "/", "箭头"),
+        ("tiger", "/", "、"),
+        ("rime_ice", "/", "、"),
         ("tiger", "/a", "←"),
         ("rime_ice", "/c", "￥"),
         ("tiger_full", "/grk1", "α"),
@@ -151,7 +151,7 @@ with tempfile.TemporaryDirectory(prefix="radical-", dir=temporary) as directory:
         ("rime_ice", "/ljk", "ア"),
         ("tiger", "/l", "希腊字母"),
         ("tiger", "/e", "表情"),
-        ("tiger", "/ ", "←"),
+        ("tiger", "/ ", "commit:、"),
         ("tiger", "/v", "对号"),
         ("tiger", "/a1", "commit:←"),
         ("tiger", "/vx", "❌"),
@@ -164,7 +164,7 @@ with tempfile.TemporaryDirectory(prefix="radical-", dir=temporary) as directory:
         ("tiger", "=-1", "-1"),
         ("rime_ice_full", "cC-1", "-1"),
         ("rime_ice", "/m\t1", "星形"),
-        ("rime_ice", "/a\b", "箭头"),
+        ("rime_ice", "/a\b", "、"),
         ("rime_ice_full", "/ljh", "あ"),
         ("rime_ice", "/a", "←"),
         ("tiger_full", "/jt", "←"),
