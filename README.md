@@ -563,6 +563,19 @@ Tmux 配置在 `dot_config/tmux`：
 - btm popup
 - activity notification
 
+Kitty 与 tmux 使用相同的嵌套操作规则（Linux/macOS）：`Ctrl+f` 操作当前层；
+`Ctrl+Shift+F` 每次静默当前层、向内进入一层；`Ctrl+Alt+F` 一次恢复整条已静默链路，
+回到 Kitty，没有 Kitty 时回到最外层 tmux。首次按进入键只静默 Kitty；继续按会逐层
+静默 tmux。返回时，已静默的层恢复自己并继续转发返回键，第一个活动层消费该键。
+必须保证当前活动路径上至少保留一个活动 tmux，不要把最内层也静默；满足这一前提时，
+返回键会在 tmux 中停止，不会到达 shell 或其他前台程序。
+所有经过的 tmux 都需要使用此配置，并支持扩展按键（当前配置在 xterm/Kitty 和嵌套
+tmux 中启用）；SSH 保持原样传递按键，不需要额外探测或连接。
+Kitty 的静默状态按 window 保存，tmux 按 pane 保存；切换到其他 pane 不会改变它的状态。
+返回键沿当前活动路径恢复状态，不会修改其他 pane 中以前保存的静默状态。
+这是手动选层，不会探测内层是否存在。关闭最后一个活动 tmux 前应先返回外层；如果活动
+tmux 已退出，或切换 pane 后当前路径中所有层都已静默，返回键仍可能到达前台程序。
+
 ## Editor
 
 Neovim 配置在 `dot_config/nvim`：

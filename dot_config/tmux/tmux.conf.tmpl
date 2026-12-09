@@ -14,6 +14,8 @@ set -g remain-on-exit off
 set -g repeat-time 300
 setw -g automatic-rename off
 set-option -a terminal-features 'xterm*:extkeys'
+# A nested tmux client must request extended keys from its parent too.
+set-option -a terminal-features 'tmux*:extkeys'
 set -s extended-keys on
 set -s extended-keys-format csi-u
 
@@ -30,13 +32,28 @@ set -gq allow-passthrough on
 #TODO:need to test
 setw -g aggressive-resize on
 
-# Change prefix key to C-a, easier to type, same to "screen"
+# C-f enters the prefix table only in the currently selected layer.
 unbind C-b
 set -g prefix None
 set -g status off
 {{ $hideStatus := "\\; set status off" }}
-bind -n C-f set status on \; switchc -Tprefix
+bind -n C-f if -F '#{==:#{@prefix_passthrough},1}' {
+    send-keys C-f
+} {
+    set status on
+    switchc -Tprefix
+}
 bind C-f send-keys C-f {{ $hideStatus }}
+
+# Keep state per pane so entering SSH in one pane does not mute its siblings.
+# Muted layers restore themselves and forward reset; the first active layer
+# consumes it. At least one tmux on the current path must remain active.
+{{- $layerEnter := "if -F '#{==:#{@prefix_passthrough},1}' { send-keys C-S-f } { set -p @prefix_passthrough 1 ; set status off ; display-message 'Prefix forwarded inward (Ctrl+Alt+F to return)' }" }}
+{{- $layerReset := "if -F '#{==:#{@prefix_passthrough},1}' { set -pu @prefix_passthrough ; set status off ; send-keys C-M-f } { set status off }" }}
+{{- range $table := list "root" "prefix" }}
+bind -T {{ $table }} C-S-f {{ $layerEnter }}
+bind -T {{ $table }} C-M-f {{ $layerReset }}
+{{- end }}
 
 # Set parent terminal title to reflect current window in tmux session 
 set -g set-titles on

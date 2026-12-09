@@ -143,8 +143,8 @@ watcher {{ joinPath .chezmoi.homeDir ".config" "kitty" "im-control.py" }}
 
 # C-f is the tmux prefix in ~/.config/tmux/tmux.conf. In kitty, use it as a
 # multi-key leader: press Ctrl+f, release, then press the second key.
-# Toggle this whole leader layer with Ctrl+Shift+F. In disabled mode, keys
-# pass through to programs such as tmux until Ctrl+Shift+F is pressed again.
+# Ctrl+Shift+F mutes one layer; muted layers forward it to the next tmux.
+# Ctrl+Alt+F restores the muted chain and returns control to kitty.
 {{ $hideTabBar := "remote_control load-config --override tab_bar_min_tabs=999" -}}
 {{ $leaderImScript := joinPath .chezmoi.homeDir ".config" "kitty" "leader-im.sh" -}}
 {{ $leaderImTempAscii := printf "launch --type=background --keep-focus %s temp_ascii" $leaderImScript -}}
@@ -203,9 +203,12 @@ watcher {{ joinPath .chezmoi.homeDir ".config" "kitty" "im-control.py" }}
   (dict "key" "/" "cmd" "kitten hints --type regex --regex \"(?m)^\\\\s*(.+?)\\\\s*$\" --program @")
 -}}
 map --new-mode kitty_leader --on-action=end --on-unknown=end f13 noop
-map ctrl+f combine : {{ $leaderImTempAscii }} : remote_control load-config --override tab_bar_min_tabs=1 : push_keyboard_mode kitty_leader
+map ctrl+f combine : {{ $leaderImTempAscii }} : kitten prefix-layer.py leader
 map --when-focus-on var:kitty_prefix_disabled ctrl+f send_key ctrl+f
-map ctrl+shift+f combine : {{ $leaderImRestore }} : kitten toggle-prefix.py : {{ $hideTabBar }}
+map ctrl+shift+f combine : {{ $leaderImRestore }} : kitten prefix-layer.py enter : {{ $hideTabBar }}
+map ctrl+alt+f combine : {{ $leaderImRestore }} : kitten prefix-layer.py reset : {{ $hideTabBar }}
+map --mode kitty_leader ctrl+shift+f combine : {{ $leaderImRestore }} : kitten prefix-layer.py enter : {{ $hideTabBar }}
+map --mode kitty_leader ctrl+alt+f combine : {{ $leaderImRestore }} : kitten prefix-layer.py reset : {{ $hideTabBar }}
 {{- range $leaderBinds }}
 map --mode kitty_leader {{ .key }} combine : {{ .cmd }} : {{ $leaderImRestore }} : {{ $hideTabBar }}
 {{- end }}

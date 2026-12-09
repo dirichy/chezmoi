@@ -28,6 +28,10 @@ done
 assert_managed "$headless_list" '.config/mihomo/config.yaml' 'headless includes the core proxy configuration'
 pass 'all fixture profiles evaluate .chezmoiignore'
 
+assert_managed "$desktop_list" '.config/kitty/prefix-layer.py' 'desktop includes Kitty prefix layer helper'
+assert_ignored "$headless_list" '.config/kitty/prefix-layer.py' 'headless excludes Kitty prefix layer helper'
+assert_ignored "$skip_list" '.config/kitty/prefix-layer.py' 'skip excludes Kitty prefix layer helper'
+
 assert_ignored "$desktop_list" '.local/share/fcitx5/rime/lua/exe.lua' 'desktop excludes removed website launcher'
 for path in lua/command_menu.lua lua/settings_menu.lua lua/quick_phrase_data.lua lua/quick_phrases.lua lua/quick_phrase_filter.lua lua/menu_selection.lua radical_pinyin.dict.yaml radical_pinyin.schema.yaml radical_pinyin_flypy.schema.yaml lua/tiger/repeat_last.lua lua/tiger/reverse_comment.lua lua/tiger/commit_guard.lua lua/symbol_menu.lua lua/date_commands.lua lua/menu_keys.lua; do
     assert_managed "$desktop_list" ".local/share/fcitx5/rime/$path" "desktop includes $path"
