@@ -1,6 +1,10 @@
 
 .cache/rsync_to_root/etc/keyd/default.conf
 .cache/rsync_to_root/etc/keyd/mouse.conf
+.cache/rsync_to_root/etc/keyd/default
+.cache/rsync_to_root/etc/keyd/huion.conf
+.cache/rsync_to_root/etc/keyd/physical.conf
+.cache/rsync_to_root/etc/keyd/sunshine.conf
 .config/hypr/hl.meta.lua
 .config/hypr/hyprland.conf
 .config/hypr/hyprlua/.luarc.json

@@ -15,6 +15,12 @@ install.sh
 .local/share/fcitx5/rime/tiger-simp-stats.tsv
 
 # Config groups controlled by host data.
+{{ if or (ne (env "DOTFILES_ROOT") "1") (ne .chezmoi.os "linux") }}
+.local/share/dotfiles-root
+{{ end }}
+{{ if not .features.linuxDesktop }}
+.local/share/dotfiles-root/destination/etc/keyd
+{{ end }}
 {{ if or (ne .chezmoi.os "linux") (not (and (hasKey .features "downloadChecks") .features.downloadChecks)) }}
 .config/systemd/user/dotfiles-download-check.service
 .config/systemd/user/dotfiles-download-check.timer
@@ -101,7 +107,6 @@ Library
 
 # Linux-only files.
 {{ if ne .chezmoi.os "linux" }}
-.cache/rsync_to_root
 .config/hypr
 .config/mako
 .config/qq-electron-flags.conf
@@ -129,7 +134,6 @@ Library
 
 # Linux desktop files.
 {{ if and (eq .chezmoi.os "linux") (not .features.linuxDesktop) }}
-.cache/rsync_to_root
 .config/hypr
 .config/mako
 .config/qq-electron-flags.conf

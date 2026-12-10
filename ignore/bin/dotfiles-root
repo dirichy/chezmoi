@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# Keep system I/O here; let chezmoi manage the source, templates and mirror.
+set -euo pipefail
+umask 077
+
+usage() {
+    printf 'Usage: chezmoi x root add|diff|merge|apply [options] [/absolute/file ...]\n'
+}
+die() { printf 'dotfiles-root: %s\n' "$*" >&2; exit 1; }
+repository=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+system_root=/
+case ${1-} in -h|--help) usage; exit 0 ;; esac
+(($#)) || { usage; exit 2; }
+action=$1; shift
+case $action in add|diff|merge|apply) ;; *) usage; exit 2 ;; esac
+[[ $(uname -s) == Linux ]] || die 'Currently supports Linux only.'
+for tool in chezmoi jq; do command -v "$tool" >/dev/null || die "$tool is required"; done
+cm() { DOTFILES_ROOT=1 command chezmoi --source "$repository" "$@"; }
+home_dir=$(cm dump-config --format=json | jq -er '.destDir')
+work=$home_dir/.local/share/dotfiles-root
+destination=$work/destination
+permissions=$repository/ignore/rootfs/permissions.json
+mkdir -p -- "$(dirname -- "$permissions")" "$destination"
+chmod 700 -- "$work" "$destination"
+root_tmp=$(mktemp -d)
+trap 'rm -rf -- "$root_tmp"' EXIT
+[[ -f $permissions ]] || printf '{}\n' >"$permissions"
+jq -e 'type == "object" and all(.[];
+    type == "object" and ((.owner // "root") | type == "string") and
+    ((.group // "root") | type == "string") and
+    ((.mode // "0644") | test("^0?[0-7]{3}$")))' "$permissions" >/dev/null
+
+sudo_cmd=()
+if [[ $system_root == / && $EUID != 0 ]]; then sudo_cmd=(sudo --); fi
+as_root() { "${sudo_cmd[@]}" "$@"; }
+paths=() options=() targets=() selection_options=()
+yes=false; dry_run=false
+add_path() {
+    [[ $1 == /* ]] || die "Expected an absolute system file path: $1"
+    local path
+    path=$(realpath -ms -- "$1")
+    paths+=("$path"); targets+=("$destination$path")
+}
+while (($#)); do
+    case $1 in
+        --yes) [[ $action == apply ]] || die '--yes is only valid with apply'; yes=true ;;
+        --dry-run|--dry-run=true|-n|-n=true) dry_run=true; options+=("$1") ;;
+        --dry-run=false|-n=false) dry_run=false; options+=("$1") ;;
+        --source*|--destination*|--config*|--working-tree*|--cache*|--persistent-state*|-S*|-D*|-W*|-c*)
+            die 'Source, destination and state are fixed to the root mirror.' ;;
+        --pager|--secrets|--include|--exclude|-i|-x)
+            (($# >= 2)) || die "$1 requires a value"
+            case $1 in --include|--exclude|-i|-x) selection_options+=("$1" "$2") ;; esac
+            options+=("$1" "$2"); shift ;;
+        --include=*|--exclude=*) selection_options+=("$1"); options+=("$1") ;;
+        --) shift; for path in "$@"; do add_path "$path"; done; break ;;
+        -*) options+=("$1") ;;
+        /*) add_path "$1" ;;
+        *) die "Expected an absolute system file path: $1" ;;
+    esac
+    shift
+done
+for option in "${options[@]}"; do
+    if [[ $option == --help || $option == -h ]]; then cm "$action" "${options[@]}"; exit; fi
+done
+
+validate_path() {
+    local path=$1 base part
+    for base in "$system_root" "$destination"; do
+        part=${base%/}$path
+        while [[ $part != "$base" && $part != / ]]; do
+            [[ ! -L $part ]] || die "Symlinks are not supported: $part"
+            part=$(dirname -- "$part")
+        done
+    done
+}
+file_stat() { stat -c "$1" -- "$2" 2>/dev/null || as_root stat -c "$1" -- "$2"; }
+file_exists() { [[ -e $1 ]] || as_root test -e "$1"; }
+
+sync_from_root() {
+    local path actual mirror parent mode owner group
+    if [[ $action == add && $dry_run == false ]]; then cp -- "$permissions" "$root_tmp/permissions.json"; fi
+    for path in "${files[@]}"; do
+        validate_path "$path"
+        actual=${system_root%/}$path; mirror=$destination$path
+        mkdir -p -- "$(dirname -- "$mirror")"
+        parent=$(dirname -- "$mirror")
+        while [[ $parent != "$work" ]]; do chmod 700 -- "$parent"; parent=$(dirname -- "$parent"); done
+        [[ ! -e $mirror ]] || chmod u+w -- "$mirror"
+        if ! file_exists "$actual"; then
+            [[ $action != add ]] || die "File does not exist: $path"
+            rm -f -- "$mirror"
+            continue
+        fi
+        [[ -f $actual ]] || as_root test -f "$actual" || die "Not a regular file: $path"
+        if [[ -r $actual ]]; then cat -- "$actual" >"$mirror"; else as_root cat -- "$actual" >"$mirror"; fi
+        mode=$(file_stat '%a' "$actual")
+        # Mirror uses native private_/executable_ attributes. Root permissions
+        # remain in permissions.json, so group-only access cannot pollute diff.
+        chmod "$((600 + ((8#$mode & 0100) != 0) * 100))" -- "$mirror"
+        if [[ $action == add && $dry_run == false ]]; then
+            owner=$(file_stat '%U' "$actual"); group=$(file_stat '%G' "$actual")
+            [[ $owner != UNKNOWN ]] || owner=$(file_stat '%u' "$actual")
+            [[ $group != UNKNOWN ]] || group=$(file_stat '%g' "$actual")
+            jq --arg path "$path" --arg owner "$owner" --arg group "$group" --arg mode "$mode" '
+                if $owner == "root" and $group == "root" and $mode == "644" then del(.[$path])
+                else .[$path] = {owner: $owner, group: $group, mode: $mode} end
+            ' "$root_tmp/permissions.json" >"$root_tmp/permissions.next.json"
+            mv -- "$root_tmp/permissions.next.json" "$root_tmp/permissions.json"
+        fi
+    done
+}
+
+sync_to_root() {
+    local path actual mirror owner group mode uid gid current answer
+    local -a changed=() rules=()
+    for path in "${files[@]}"; do
+        actual=${system_root%/}$path; mirror=$destination$path
+        IFS=$'\t' read -r owner group mode < <(jq -r --arg path "$path" '
+            .[$path] // {} | [.owner // "root", .group // "root", .mode // "0644"] | @tsv
+        ' "$permissions")
+        if [[ $owner =~ ^[0-9]+$ ]]; then uid=$owner; else uid=$(id -u "$owner"); fi
+        if [[ $group =~ ^[0-9]+$ ]]; then gid=$group; else gid=$(getent group "$group" | cut -d: -f3); fi
+        [[ -n $gid ]] || die "Unknown group: $group"
+        printf -v mode '%o' "$((8#$mode))"
+        current=''
+        if file_exists "$actual"; then
+            current=$(file_stat '%u:%g:%a' "$actual")
+            if [[ $current == "$uid:$gid:$mode" ]]; then
+                if [[ -r $actual ]]; then
+                    if cmp -s -- "$actual" "$mirror"; then continue; fi
+                elif as_root cmp -s -- "$actual" "$mirror"; then continue
+                fi
+            fi
+        fi
+        changed+=("$path"); rules+=("$owner" "$group" "$mode")
+    done
+    ((${#changed[@]})) || { printf 'No changes. 无变化。\n'; return; }
+    printf 'Changes detected / 发现变化：\n'; printf '  %s\n' "${changed[@]}"
+    if [[ $yes == false ]]; then
+        [[ -t 0 ]] || die 'Changes require confirmation; rerun interactively or with --yes.'
+        read -r -p 'Install these files into the system? [y/N] ' answer
+        case $answer in y|Y|yes|YES) ;; *) die 'Cancelled; system files unchanged.' ;; esac
+    fi
+    local index=0
+    for path in "${changed[@]}"; do
+        validate_path "$path"
+        as_root install -D -T -o "${rules[index]}" -g "${rules[index+1]}" -m "${rules[index+2]}" \
+            -- "$destination$path" "${system_root%/}$path"
+        index=$((index + 3))
+        printf 'Installed %s\n' "$path"
+    done
+}
+
+files=()
+if [[ $action == add ]]; then
+    ((${#paths[@]})) || die 'add requires at least one file'
+    files=("${paths[@]}")
+else
+    cm managed --include=files "${selection_options[@]}" --path-style=absolute --nul-path-separator "$destination" >"$root_tmp/managed"
+    while IFS= read -r -d '' path; do files+=("${path#"$destination"}"); done <"$root_tmp/managed"
+    if ((${#paths[@]})); then
+        selected=()
+        for path in "${paths[@]}"; do
+            found=false
+            for managed in "${files[@]}"; do [[ $path != "$managed" ]] || found=true; done
+            if [[ $found == true ]]; then selected+=("$path"); else printf 'Skipped %s: not managed by this profile.\n' "$path"; fi
+        done
+        files=("${selected[@]}")
+        targets=()
+        for path in "${files[@]}"; do targets+=("$destination$path"); done
+    fi
+fi
+sync_from_root
+if ((${#paths[@]} == 0)); then targets=("$destination"); fi
+case $action in
+    add)
+        cm add "${options[@]}" -- "${targets[@]}"
+        if [[ $dry_run == false ]]; then mv -- "$root_tmp/permissions.json" "$permissions"; fi
+        ;;
+    diff) if ((${#paths[@]} == 0 || ${#targets[@]})); then cm diff --recursive "${options[@]}" "${targets[@]}"; fi ;;
+    merge)
+        if ((${#paths[@]} == 0)); then
+            targets=()
+            for path in "${files[@]}"; do targets+=("$destination$path"); done
+        fi
+        if ((${#targets[@]})); then cm merge "${options[@]}" -- "${targets[@]}"; fi
+        ;;
+    apply)
+        ((${#files[@]})) || { printf 'No changes. 无变化。\n'; exit; }
+        cm apply "${options[@]}" "${targets[@]}"
+        [[ $dry_run == true ]] || sync_to_root
+        ;;
+esac

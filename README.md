@@ -53,7 +53,7 @@
 | Zen 快捷键 | 在 `about:support` 打开配置文件夹，退出 Zen，备份并用 `ignore/zen/zen-keyboard-shortcuts.json` 替换同名文件，重新启动 |
 | Surfingkeys | 安装扩展；在扩展设置中启用 Advanced mode，将 Load settings from 设为 `http://127.0.0.1:18080/surfingkeys/config.js`（需开启 Surfingkeys 配置共享） |
 | Tailscale / Sunshine | 登录 Tailscale；设置 Sunshine 账号并配对 Moonlight |
-| Linux 桌面 | 配置 greetd 登录入口，启动 Hyprland；将检查后的 `~/.cache/rsync_to_root/etc/keyd/` 配置安装到 `/etc/keyd/`，配置动态绑定权限并重启 keyd |
+| Linux 桌面 | 配置 greetd 登录入口，启动 Hyprland；用 `chezmoi x root diff` 检查、`chezmoi x root apply` 部署 keyd 配置，配置动态绑定权限并手动重启 keyd |
 | 壁纸 | 将图片放入 `~/Pictures/wallpaper` |
 | Linux 输入法 | 在 Fcitx5 中启用 Rime / 所选方案并重新部署，启动 Fcitx5 |
 | Linux 代理 | 自行启动 Mihomo 或配置服务 |
@@ -106,7 +106,7 @@
 - 初始化的代理地址不会提前启动代理；启用后 shell 会使用该地址。缺失 secret 会使用默认值；新设备生成自己的私钥，密码库必须由旧设备授权后才能解密。macOS 核心安装包含 gopass 和 GnuPG。在 apply 后补齐 secret 时需再次 apply。
 - 个人 SSH 地址 / 用户名 / 路由器匹配在 `dot_ssh/config.tmpl`，代理节点 / DNS / 路由在 `dot_config/mihomo/config.yaml.tmpl`。Linux 的 GRUB 项、DDC 输入值、OpenRGB profile，以及 macOS 的 Wi-Fi 名称和应用路径需按本机调整。
 - Zsh 路径需在 `/etc/shells` 中才能用 chsh。Zsh 插件默认由 chezmoi external 在 apply 时下载；`downloads.preferChezmoi = false` 时改由 Antidote 在首次启动时下载。Neovim、Yazi 首次启动会自动下载插件。Yazi 安装失败时运行 `ya pkg install`，需要自定义提示符时运行 `p10k configure`。
-- Linux 脚本安装 / 启用 greetd，但不写 `/etc/greetd/config.toml`。Hyprland 配置使用原生 Lua，需使用支持此配置格式的版本。keyd 配置只生成在用户缓存目录，不会自动安装到 `/etc/keyd/`。
+- Linux 脚本安装 / 启用 greetd，但不写 `/etc/greetd/config.toml`。Hyprland 配置使用原生 Lua，需使用支持此配置格式的版本。keyd 配置保存在根镜像对应的 chezmoi source 中，通过 `chezmoi x root apply` 显式部署到 `/etc/keyd/`。
 - Linux 手机 idle 检测调用 `sudo l2ping`，需无需交互即可运行；壁纸脚本读取 `~/Pictures/wallpaper`，还需确认 hyprpaper 使用的壁纸存在。远程机器需要退出登录后仍运行 user service 时，另行配置 linger。
 - macOS 的 `desktop` 模块包含 Yabai；Fcitx5.app、AeroSpace 和 Alfred 仍需另行安装。Fcitx5 使用[官方 macOS 安装器](https://fcitx-contrib.github.io/)，目前没有 Homebrew 官方 cask。`fcitx5-remote` 链接依赖上述 app 安装位置；虎码和雾凇词典会随输入法配置跨平台通过 Git external 更新。当前 wmux 的 macOS 窗口操作使用 Yabai，`yabairc` 会调用 `sudo yabai --load-sa`。
 - 服务确认被拒绝或在非交互环境中跳过后，可在新 Zsh 中运行 `chezmoi x services --check` 检查、`chezmoi x services` 补做；其他 shell 直接运行 source 中的 `ignore/bin/dotfiles-services`。Linux 管理 config-share、FDU Connect、later；macOS 管理 config-share、FDU Connect、Mihomo。
@@ -206,6 +206,40 @@ Profile 会展开成几组本机数据：
 - `everything`: full + 个人额外应用
 - `custom`: 手写安装模块列表
 - `skip`: 不安装软件，并尽量不落下可选配置组
+
+### 根目录配置
+
+Linux 系统文件通过家目录镜像 `~/.local/share/dotfiles-root/destination/` 管理，复用主 chezmoi source、配置和 state。`.chezmoiignore` 默认排除整个镜像，只有 `x root` 调用的 chezmoi 子进程设置 `DOTFILES_ROOT=1` 才启用；普通 `chezmoi apply/diff` 不会处理它。在加载仓库 Zsh 函数后使用：
+
+```bash
+chezmoi x root add /etc/pacman.conf /etc/pacman.d/mirrorlist
+chezmoi x root diff
+chezmoi x root merge /etc/keyd/physical.conf
+chezmoi x root apply
+chezmoi x root apply /etc/pacman.conf   # 只部署指定文件
+```
+
+其他 shell 可直接运行 `./ignore/bin/dotfiles-root`，参数相同。命令需要 Bash、jq、chezmoi 和 GNU coreutils，按需调用 sudo，不要用 sudo 运行整个命令。
+
+脚本只负责系统与镜像的同步；主 chezmoi 负责 source 与镜像之间的管理。源文件位于 `dot_local/share/private_dotfiles-root/private_destination/`，镜像统一使用 chezmoi 的 private 属性，避免系统文件权限与用户镜像权限混入内容 diff。
+
+每次 add、diff、merge、apply 都先调用 `sync_from_root`，将选中文件的实际系统内容同步到镜像；系统文件已删除时移除对应旧镜像。随后调用对应的原生 chezmoi 命令，仅以镜像目录或指定文件为目标。diff/merge 直接沿用主配置的工具和界面，不过滤内容。merge 将当前系统内容参与原生三方合并，不写回系统；不指定文件时合并当前 profile 管理的全部镜像文件。重复 add 与原生命令一样会更新 source，可能覆盖已编辑的模板。
+
+apply 先调用原生 apply 更新镜像，再比较实际系统文件的内容和安装权限，提醒变化文件并确认后写回。无变化时直接报告并退出；非交互环境有变化时拒绝写回，明确需要时使用 `apply --yes`。`--yes` 只跳过写回确认，chezmoi 自身的冲突确认仍由原生命令处理，需要时自行传入 `--force`。`apply --dry-run` 只执行原生预览，不写回系统。脚本不额外备份、加锁或执行写后校验，不会自动 reload/restart 服务。
+
+模板选项直接交给 chezmoi，例如：
+
+```bash
+chezmoi x root add --template /etc/example.conf
+```
+
+add 沿用原生 secret 扫描策略（默认 warning），不再强制遇到凭据时报错。`--template` 只创建 `.tmpl`，不会自动替换文件里的凭据；可先添加再编辑 source 中的 secret 引用。需要时用 `--secrets=error` 阻止添加，或 `--secrets=ignore` 跳过扫描。
+
+模板沿用主 chezmoi 配置的 data 和 secret provider；添加时仍会复制内容，提交前须将私人地址和凭据改为现有 `secret` 引用。安装默认使用 `root:root 0644`，例外放在 `ignore/rootfs/permissions.json` 中，例如 `{"/etc/easytier/config.toml":{"owner":"root","group":"easytier","mode":"0640"}}`。add 同步时暂存实际文件的非默认属主、属组和权限，仅在原生 add 成功后更新清单；失败或 dry-run 时不更新已有清单。没有例外的文件无需条目。原生 diff 只反映镜像的 chezmoi 属性，写回系统时以权限清单为准。
+
+keyd 的四个文件已迁入主 source 的根镜像路径，`private_default.tmpl` 保留原生模板逻辑，`physical.conf` 和 `sunshine.conf` 继续通过 `include default` 引用。部署权限为 root:root、0644。主 `.chezmoiignore` 根据 `features.linuxDesktop` 仅在 Linux desktop 启用 keyd；被排除的文件在 diff/merge/apply 时跳过，不读取或修改对应系统文件。普通 apply 只清理旧缓存副本，不部署或重启 keyd。
+
+当前只支持普通文件，不递归导入目录、不管理符号链接或删除系统文件；没有目录黑名单，输入的绝对路径先进行词法规范化。保留普通文件检查，防止读取设备或 FIFO 时无限写入或阻塞；拒绝系统和镜像路径中的符号链接，避免写回时替换系统链接，或通过镜像链接覆盖镜像外的文件。不要导入 pacman keyring、运行状态或 `.pacnew`。新增文件默认不附加 profile 条件，需要时在主 `.chezmoiignore` 中设置，或用路径参数选择文件；跨机器部署须确认例外权限中的用户和组存在。常见原生选项直接传给对应命令，有值的选项可用 `--option=value`，`--` 后只接受文件路径。脚本固定使用自身所在仓库和系统根目录 `/`，不提供测试专用的路径参数。
 
 ## Secrets
 

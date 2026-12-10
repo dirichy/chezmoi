@@ -13,6 +13,9 @@ local source_dir
 source_dir=$(command chezmoi source-path) || return
 
 case $tool in
+    root)
+        "$source_dir/ignore/bin/dotfiles-root" "$@"
+        ;;
     packages)
         "$source_dir/ignore/bin/dotfiles-packages" "$@"
         ;;
@@ -29,6 +32,7 @@ case $tool in
         print 'Usage: chezmoi x <tool> [arguments]'
         print ''
         print 'Tools:'
+        print '  root        Sync system files through a mirror (add, diff, merge, apply)'
         print '  packages    Install missing dependencies (--check to inspect only)'
         print '  identity    Prepare device keys and join the existing password store'
         print '  services    Check and reconcile managed user services'

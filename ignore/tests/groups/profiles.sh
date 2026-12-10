@@ -3,6 +3,20 @@
 # shellcheck disable=SC2154
 prepare_source
 prepare_lists
+for profile in headless skip; do
+    root_list="$tmp_dir/root-managed-$profile.txt"
+    DOTFILES_ROOT=1 chezmoi \
+        --source "$source_dir" \
+        --destination "$tmp_dir/root-home-$profile" \
+        --config "$tests_dir/fixtures/$fixture_os-$profile.toml" \
+        --cache "$tmp_dir/root-cache-$profile" \
+        --persistent-state "$tmp_dir/root-state-$profile.boltdb" \
+        --refresh-externals=never \
+        managed --include files --path-style relative >"$root_list"
+    for path in default huion.conf physical.conf sunshine.conf; do
+        assert_ignored "$root_list" ".local/share/dotfiles-root/destination/etc/keyd/$path" "$profile excludes root keyd $path"
+    done
+done
 if [[ $fixture_os == linux ]]; then
     for list in "$desktop_list" "$headless_list" "$skip_list"; do
         assert_ignored "$list" '.local/bin/fcitx5-remote' 'Linux excludes the macOS Fcitx5.app symlink'
