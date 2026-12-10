@@ -835,7 +835,7 @@ macOS 使用 Fcitx5.app 时，`~/.local/bin/fcitx5-remote` 是到 app 内二进�
 
 Mihomo 配置在 `dot_config/mihomo/config.yaml.tmpl`：
 
-- 订阅 URL 通过 gopass secret 注入
+- 在模板开头的 `$providers` 中增删订阅名，代理组同步引用这份名单，订阅 URL 通过同名 gopass secret 注入。chezmoi 渲染时会展开共享的订阅设置和策略组
 - Fudan、广告、AI、Apple、Bilibili 等规则 provider
 - `ghfast.top` 使用系统 DNS 解析并在规则首位直连，避免 Spoon 下载经过代理节点时 TLS 握手失败
 - Linux 通过 user service 或手动启动
