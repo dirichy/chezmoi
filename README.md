@@ -235,6 +235,16 @@ chezmoi x root add --template /etc/example.conf
 
 add 沿用原生 secret 扫描策略（默认 warning），不再强制遇到凭据时报错。`--template` 只创建 `.tmpl`，不会自动替换文件里的凭据；可先添加再编辑 source 中的 secret 引用。需要时用 `--secrets=error` 阻止添加，或 `--secrets=ignore` 跳过扫描。
 
+`chezmoi init` 扫描仓库根镜像 source 的 EasyTier 目录，为每个 `.toml` / `.toml.tmpl` 配置补充 UUID，保存在本机配置的 `[data.easytier.uuids]` 中。键名是去掉 chezmoi 属性前缀和扩展名后的配置名，例如 `private_private.toml.tmpl` 对应 `private`，模板可引用 `{{ .easytier.uuids.private }}`。已有条目原样保留，重复 init 不重新生成；新增配置后再次 init 才补充。它只生成 data，不修改 EasyTier 文件或部署系统配置。
+
+`chezmoi init` 在存在 EasyTier 配置且本机尚未填写 IP 时，只询问一次统一的 IPv4 最后一段（1–254），保存在本机配置的 `[data.easytier]` 下，例如 `ipLastOctet = 10`，所有 EasyTier 配置共用。已有值保留，不重复询问；留空则暂不设置，下次 init 继续询问。完整网段仍由你在对应模板里指定，例如：
+
+```gotemplate
+ipv4 = {{ printf "10.42.0.%d/24" .easytier.ipLastOctet | quote }}
+```
+
+这里只保存你手动填写的末段，不随机分配或检查其他机器的 IP；不同机器避免填写重复值。需要修改已保存值时，使用 `chezmoi edit-config` 修改对应条目。
+
 模板沿用主 chezmoi 配置的 data 和 secret provider；添加时仍会复制内容，提交前须将私人地址和凭据改为现有 `secret` 引用。安装默认使用 `root:root 0644`，例外放在 `ignore/rootfs/permissions.json` 中，例如 `{"/etc/easytier/config.toml":{"owner":"root","group":"easytier","mode":"0640"}}`。add 同步时暂存实际文件的非默认属主、属组和权限，仅在原生 add 成功后更新清单；失败或 dry-run 时不更新已有清单。没有例外的文件无需条目。原生 diff 只反映镜像的 chezmoi 属性，写回系统时以权限清单为准。
 
 keyd 的四个文件已迁入主 source 的根镜像路径，`private_default.tmpl` 保留原生模板逻辑，`physical.conf` 和 `sunshine.conf` 继续通过 `include default` 引用。部署权限为 root:root、0644。主 `.chezmoiignore` 根据 `features.linuxDesktop` 仅在 Linux desktop 启用 keyd；被排除的文件在 diff/merge/apply 时跳过，不读取或修改对应系统文件。普通 apply 只清理旧缓存副本，不部署或重启 keyd。

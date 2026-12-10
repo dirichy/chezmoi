@@ -1,0 +1,43 @@
+# Instance name
+instance_name = "private"
+
+# Hostname
+hostname = {{.chezmoi.hostname | quote}}
+
+# 每台电脑独立生成，不能重复
+instance_id = "{{.easytier.uuids.private}}"
+
+# 自动分配虚拟 IP
+ipv4 = "192.168.237.{{.easytier.ipLastOctet}}/24"
+dhcp = false
+
+# 不需要在公网监听服务端口
+listeners = []
+
+exit_nodes = []
+
+# 本地管理接口
+rpc_portal = "127.0.0.1:15888"
+
+[network_identity]
+network_name = "{{secret "easytier/private/network_name"}}"
+network_secret = "{{secret "easytier/private/network_secret"}}"
+
+# 公共节点
+[[peer]]
+uri = "tcp://{{secret "serverIP" "0.0.0.0"}}:11010"
+
+[flags]
+default_protocol = "tcp"
+dev_name = ""
+enable_encryption = true
+enable_ipv6 = true
+mtu = 1380
+latency_first = true
+enable_exit_node = false
+no_tun = false
+use_smoltcp = false
+foreign_network_whitelist = "*"
+disable_p2p = false
+relay_all_peer_rpc = false
+disable_udp_hole_punching = false

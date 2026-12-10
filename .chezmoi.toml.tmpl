@@ -106,6 +106,42 @@ phoneBluetoothMac = {{ ( promptStringOnce . "phoneBluetoothMac" "Your mobile Blu
 [data.waybar]
 hostnameSymbol = {{ $waybarHostnameSymbol | quote }}
 
+{{- $easytierUUIDs := dict -}}
+{{- if and (hasKey . "easytier") (hasKey .easytier "uuids") -}}
+  {{- $easytierUUIDs = deepCopy .easytier.uuids -}}
+{{- end -}}
+{{- $easytierDir := joinPath .chezmoi.sourceDir "dot_local/share/private_dotfiles-root/private_destination/private_etc/private_easytier" -}}
+{{- /* Unlike chezmoi glob, shell globbing also works before the destination exists. */ -}}
+{{- $easytierConfigs := output "sh" "-c" `for path in "$1"/*.toml "$1"/*.toml.tmpl; do [ ! -f "$path" ] || printf '%s\n' "$path"; done` "sh" $easytierDir | trim | splitList "\n" | compact -}}
+{{- range $easytierConfigs -}}
+  {{- $filename := trimSuffix ".tmpl" (base .) -}}
+  {{- $name := trimSuffix ".toml" (trimPrefix "literal_" (regexReplaceAll "^((private|readonly|executable|create|modify|encrypted|empty)_)+" $filename "")) -}}
+  {{- if not (hasKey $easytierUUIDs $name) -}}
+    {{- $_ := set $easytierUUIDs $name (uuidv4) -}}
+  {{- end -}}
+{{- end -}}
+{{- $easytierIPLastOctet := "" -}}
+{{- if and (hasKey . "easytier") (hasKey .easytier "ipLastOctet") -}}
+  {{- $easytierIPLastOctet = toString .easytier.ipLastOctet -}}
+{{- else if $easytierConfigs -}}
+  {{- $easytierIPLastOctet = promptString "EasyTier IPv4 last octet (1-254, empty: skip)" "" | trim -}}
+{{- end -}}
+{{- if ne $easytierIPLastOctet "" -}}
+  {{- if or (not (regexMatch "^[0-9]+$" $easytierIPLastOctet)) (lt (atoi $easytierIPLastOctet) 1) (gt (atoi $easytierIPLastOctet) 254) -}}
+    {{- fail "EasyTier IPv4 last octet must be an integer from 1 to 254" -}}
+  {{- end -}}
+{{- end }}
+
+[data.easytier]
+{{ if ne $easytierIPLastOctet "" -}}
+ipLastOctet = {{ atoi $easytierIPLastOctet }}
+{{ end }}
+
+[data.easytier.uuids]
+{{ range $name, $uuid := $easytierUUIDs -}}
+{{ $name | quote }} = {{ $uuid | quote }}
+{{ end }}
+
 [data.downloads]
 preferChezmoi = {{ $preferChezmoiDownloads }}
 githubMirror = {{ $githubMirror | quote }}
