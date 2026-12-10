@@ -47,19 +47,18 @@ function M.setup()
 
 	local group = vim.api.nvim_create_augroup("user_lsp_attach", { clear = true })
 	local highlight_group = vim.api.nvim_create_augroup("user_lsp_highlight", { clear = true })
-	local function highlights(buf)
-		vim.api.nvim_clear_autocmds({ group = highlight_group, buffer = buf })
+	local highlight_method = "textDocument/documentHighlight"
+	local function highlights(buf, autocmd_group, document_highlight)
+		vim.api.nvim_clear_autocmds({ group = autocmd_group, buffer = buf })
 		vim.api.nvim_create_autocmd({ "CursorHold", "CursorHoldI" }, {
-			group = highlight_group,
+			group = autocmd_group,
 			buffer = buf,
-			callback = lsp.document_highlight,
+			callback = document_highlight,
 		})
 		vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "BufLeave" }, {
-			group = highlight_group,
+			group = autocmd_group,
 			buffer = buf,
-			callback = function()
-				lsp.clear_references()
-			end,
+			callback = vim.lsp.buf.clear_references,
 		})
 	end
 	local function editable(buf)
@@ -80,8 +79,8 @@ function M.setup()
 				end
 				vim.lsp.inlay_hint.enable(vim.b[buf].user_inlay_hints, { bufnr = buf })
 			end
-			if client:supports_method("textDocument/documentHighlight", buf) then
-				highlights(buf)
+			if client:supports_method(highlight_method, buf) then
+				highlights(buf, highlight_group, vim.lsp.buf.document_highlight)
 			end
 			if client:supports_method("textDocument/linkedEditingRange", buf) then
 				vim.lsp.linked_editing_range.enable(true, { client_id = client.id })
@@ -91,13 +90,11 @@ function M.setup()
 	vim.api.nvim_create_autocmd("LspDetach", {
 		group = group,
 		callback = function(event)
-			vim.api.nvim_buf_call(event.buf, function()
-				lsp.clear_references()
-			end)
+			vim.lsp.util.buf_clear_references(event.buf)
 			vim.schedule(function()
 				if
 					vim.api.nvim_buf_is_valid(event.buf)
-					and #vim.lsp.get_clients({ bufnr = event.buf, method = "textDocument/documentHighlight" }) == 0
+					and #vim.lsp.get_clients({ bufnr = event.buf, method = highlight_method }) == 0
 				then
 					vim.api.nvim_clear_autocmds({ group = highlight_group, buffer = event.buf })
 				end
@@ -105,11 +102,39 @@ function M.setup()
 		end,
 	})
 	if has_vimoi then
+		local projected_highlight_group = vim.api.nvim_create_augroup("user_vimoi_lsp_highlight", { clear = true })
+		vim.api.nvim_create_autocmd("User", {
+			group = group,
+			pattern = "VimoiLspAttach",
+			callback = function(event)
+				local data = event.data
+				local client = vim.lsp.get_client_by_id(data.client_id)
+				if client and editable(data.bufnr) and client:supports_method(highlight_method, data.output_buf) then
+					highlights(data.bufnr, projected_highlight_group, projected.document_highlight)
+				end
+			end,
+		})
+		vim.api.nvim_create_autocmd("User", {
+			group = group,
+			pattern = "VimoiLspDetach",
+			callback = function(event)
+				local data = event.data
+				if not vim.api.nvim_buf_is_loaded(data.bufnr) then
+					return
+				end
+				for _, client in ipairs(vim.lsp.get_clients({ bufnr = data.output_buf, method = highlight_method })) do
+					if client.id ~= data.client_id then
+						return
+					end
+				end
+				vim.api.nvim_clear_autocmds({ group = projected_highlight_group, buffer = data.bufnr })
+				vim.lsp.util.buf_clear_references(data.bufnr)
+			end,
+		})
 		local function template(buf)
 			if not editable(buf) then
 				return
 			end
-			highlights(buf)
 			if vim.b[buf].user_inlay_hints == nil then
 				vim.b[buf].user_inlay_hints = true
 			end

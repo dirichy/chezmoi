@@ -3,10 +3,11 @@ local M = {}
 -- Vimoi calls this on rendered output; keep the callback synchronous.
 function M.host(buf)
 	local err
-	require("conform").format({ bufnr = buf, async = false, lsp_format = "fallback" }, function(message)
+	local ran = require("conform").format({ bufnr = buf, async = false, lsp_format = "fallback" }, function(message)
 		err = message
 	end)
-	return err == nil, err
+	-- Conform owns notifications; no available formatter still allows template tag formatting.
+	return not ran or err == nil
 end
 
 function M.format(buf, on_save)
