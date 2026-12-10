@@ -630,7 +630,7 @@ Neovim 配置在 `dot_config/nvim`：
 - `<leader>uc` 切换当前 buffer 的原文/渲染视图：联动原生 conceal、render-markdown 的 buffer 渲染和 CsvView 表格视图；nvimtex 公式 conceal/虚拟替换随 `conceallevel` 联动刷新。同一 buffer 的所有窗口一起切换，再次按下恢复原先的 conceallevel、concealcursor 和已启用的 renderer，不会开启原先手动关闭的插件。未加载的插件会跳过；LSP hints、诊断、图片和独立预览窗口不参与。
 - 常用 LSP 按键：`gd` 定义、`gD` 声明、`gi`/`gri` 实现、`gy`/`grt` 类型定义、`grr`/`<leader>fr` 引用、`grn`/`<leader>rn` 重命名、Normal/Visual 模式 `gra`/`<leader>ca` code action、`gO` 文档符号、Insert 模式 `<C-s>` 手动查看签名、`<leader>cl` 执行 CodeLens。Blink 默认自动显示签名帮助，用 `<leader>us` 切换自动弹出，作用于当前会话所有 buffer，不影响手动查看。`<leader>uh` 切换的 inlay hints 是代码行内的参数名、类型等辅助标注；`gO` 列出当前文件中的函数、类、变量等符号，便于跳转。按键直接绑定公开的 `vimoi.lsp` 函数，无 Vimoi 时绑定原生 LSP；跳转结果展示由对应实现决定。
 - Vimoi 在启动时加载，优先使用 `~/vimoi.nvim`，否则安装 `dirichy/vimoi.nvim`。模板 LSP 通过公开 API 映射到宿主 LSP，同时开启模板 inlay hints 和语义高亮。停留时的宿主引用高亮通过 `VimoiLspAttach` 和 `VimoiLspDetach` 跟随支持该能力的宿主客户端，需要 Vimoi `ffe6611` 或更新版本。直接附加到 `gotmpl` 的原生客户端也可按自身能力启用引用高亮。Blink 自动省略不可用的 Vimoi source。
-- `lua/config/format.lua` 统一管理 `<leader>F` 和保存格式化，通过 `format.formatter` 回调接入同步 Conform，缺少 formatter 时回退到 LSP。没有可用的宿主 formatter 时仍可整理模板标签；宿主格式化失败时取消写回，由 Conform 报告错误。使用 Vimoi 时手动格式化为 interactive、保存时为 atomic；无 Vimoi 时普通文件仍由 Conform 格式化，模板跳过自动格式化。
+- `<leader>F` 手动格式化，保存时不触发格式化。`lua/config/format.lua` 通过 `format.formatter` 回调接入同步 Conform，缺少 formatter 时回退到 LSP。没有可用的宿主 formatter 时仍可整理模板标签；宿主格式化失败时取消写回，由 Conform 报告错误。Vimoi 使用 interactive 模式写回；无 Vimoi 时由 Conform 格式化普通文件并跳过模板。
 - Vimoi 按键：`<leader>cf` 选文件、`<leader>ct` 切换 source/target、`<leader>cd` 对比、`<leader>cp` 预览、`<leader>cr` 刷新、`<leader>cx` 取消任务。Blink 的 Vimoi source 优先级为 100；保留原有 `completion.mask = false` 设置。更新插件后可运行 `:checkhealth vimoi` 检查依赖，完整接口见 `:help vimoi-setup` 和 `:help vimoi.lsp`。
 
 - `lazy.nvim` 自动 bootstrap

@@ -11,7 +11,7 @@ return {
 			preview = "<leader>cp",
 			refresh = "<leader>cr",
 			cancel_command = "<leader>cx",
-			format = false, -- Shared mappings and save hook live in config.format.
+			format = false, -- The manual mapping lives in config.format.
 			hover = false, -- K is dispatched by hover.lua.
 		},
 		completion = {
