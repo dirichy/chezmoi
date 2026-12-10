@@ -26,23 +26,27 @@ for desktop in (False, True):
         assert env[key] == "1"
     command = ["chezmoi", "--source", str(source), "--destination", str(home), "--config", str(config),
                "--cache", str(root / "cache"), "--persistent-state", str(root / "state"),
-               "--refresh-externals=never", "--no-tty", "--override-data", '{"chezmoi":{"os":"darwin"}}']
+               "--refresh-externals=never", "--no-tty"]
+    # Real init fails on unanswered prompts. The Linux rendering below simulates prompts.
+    initialized_config = root / "initialized.toml"
+    initialized = subprocess.run(command + ["init", "--config-path", str(initialized_config)],
+                                 env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    command += ["--override-data", '{"chezmoi":{"os":"darwin"}}']
     if sys.platform == "darwin":
-        initialized = subprocess.run(command + ["init"], env=env, stdin=subprocess.DEVNULL,
-                                     capture_output=True, text=True, timeout=30)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+        rendered = initialized_config.read_text()
     else:
-        # init always uses the native OS; execute-template supports a Darwin override on Linux.
         rendered = subprocess.check_output(command + ["execute-template", "--init", "--stdinisatty=false",
-                                            "--file", str(source / ".chezmoi.toml.tmpl")], env=env, text=True)
-        config.write_text(rendered)
-    data = tomllib.loads(config.read_text())["data"]
+                                            "--file", str(source / ".chezmoi.toml.tmpl")],
+                                           env=env, stdin=subprocess.DEVNULL, text=True, timeout=30)
+    data = tomllib.loads(rendered)["data"]
     assert data["install"]["modules"] == ("core,desktop" if desktop else "core")
     assert data["features"]["macDesktop"] == desktop
     assert data["features"]["linuxDesktop"] is False
     assert data["features"]["inputMethod"] == desktop
     assert data["downloads"]["githubMirrorPrefix"] == ""
     assert data["configShare"]["mode"] == "none"
+    assert "ipLastOctet" not in data["easytier"]
     render_config = root / "render.json"
     render_config.write_text(json.dumps({"data": data, "secret": {"command": "echo"}}))
     base = command.copy()

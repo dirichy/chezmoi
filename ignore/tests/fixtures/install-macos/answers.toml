@@ -15,7 +15,10 @@ githubMirror = "direct"
 githubMirrorPrefix = ""
 [data.features]
 proxy = false
+downloadChecks = false
 [data.waybar]
 hostnameSymbol = "ci-fixture"
 [data.configShare]
 mode = "none"
+[data.easytier]
+ipLastOctet = ""

@@ -79,7 +79,10 @@ Yabai's scripting addition additionally has SIP requirements; an Accessibility
 grant alone does not enable that feature.
 
 The fixture controls can be checked offline on Linux or macOS without installing
-packages or starting the real network scenario:
+packages or starting the real network scenario. The check runs native
+`chezmoi init` without a terminal for both answer sets, so any unanswered
+init prompt fails the test. On Linux it also renders the macOS configuration
+with a Darwin override.
 
 ```bash
 ./ignore/tests/test.sh install-macos
