@@ -2,13 +2,12 @@
 
 if [[ -f $1 ]]; then
     case $1 in
-        *.pdf) sioyek -- "$1" ;;
         *.tex|*.txt) nvim -- "$1" ;;
         *)
             if (( $+commands[open] )); then
-                command open "$1"
+                command open "$1" </dev/null >/dev/null 2>&1 &!
             elif (( $+commands[xdg-open] )); then
-                command xdg-open "$1"
+                command xdg-open "$1" </dev/null >/dev/null 2>&1 &!
             else
                 echo "No file opener is installed"
                 return 1

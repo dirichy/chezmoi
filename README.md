@@ -875,6 +875,8 @@ SSH 配置在 `dot_ssh/config.tmpl`：
 
 ## Local Commands
 
+Linux 默认文件关联通过 Zsh 中的 `chezmoi x mime` 手动设置，其他 shell 可运行仓库中的 `./ignore/bin/dotfiles-mime`；不随 apply 自动运行，也不由 chezmoi 管理整个 `mimeapps.list`。脚本检查命令及对应 `.desktop` 是否存在后，逐项检查 PDF → Sioyek，以及列出的常见图片、视频、音频和播放列表 → mpv 的关联；缺失时跳过，已匹配时不询问。发现不一致时显示当前应用和目标应用，每项输入 `y` / `yes` 确认后才写入；回车或拒绝则跳过，非交互环境只报告差异。它只修改明确确认的类型，保留其他类型的关联。`o` 对 `.tex` / `.txt` 和目录分别在当前终端运行 Neovim 和 Yazi，其他文件通过系统 opener 后台打开。
+
 `dot_local/bin` 提供本地命令：
 
 - `hyprmonitor`: 读取当前 Hyprland monitor 字段

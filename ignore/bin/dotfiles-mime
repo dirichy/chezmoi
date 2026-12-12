@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -gt 0 ]]; then
+    printf 'Usage: chezmoi x mime\nCheck defaults and confirm each change interactively. Non-interactive runs only report differences.\n'
+    [[ $# -eq 1 && $1 == --help ]] && exit 0
+    exit 2
+fi
+
+if [[ $(uname -s) != Linux ]]; then
+    printf 'MIME setup is only supported on Linux.\n' >&2
+    exit 1
+fi
+
+if ! command -v xdg-mime >/dev/null 2>&1; then
+    printf 'xdg-mime is required (provided by xdg-utils).\n' >&2
+    exit 1
+fi
+
+desktop_installed() {
+    local desktop=$1 directory
+    local -a directories
+    IFS=: read -r -a directories <<< "${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+    for directory in "${directories[@]}"; do
+        if [[ -n $directory && -f $directory/applications/$desktop ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+set_default() {
+    local app=$1 desktop=$2 mime=$3 current answer
+    if ! command -v "$app" >/dev/null 2>&1; then
+        printf 'Skip %s: %s is not installed.\n' "$mime" "$app"
+        return 0
+    fi
+    if ! desktop_installed "$desktop"; then
+        printf 'Skip %s: %s is not installed.\n' "$mime" "$desktop"
+        return 0
+    fi
+    current=$(xdg-mime query default "$mime")
+    if [[ $current == "$desktop" ]]; then
+        printf 'Unchanged: %s -> %s\n' "$mime" "$desktop"
+        return 0
+    fi
+    printf 'Pending: %s: %s -> %s\n' "$mime" "${current:-<unset>}" "$desktop"
+    if [[ ! -t 0 ]]; then
+        return 0
+    fi
+    if ! read -r -p 'Set this association? [y/N] ' answer; then
+        printf '\nSkipped: %s\n' "$mime"
+        return 0
+    fi
+    case $answer in
+        y|Y|yes|YES) ;;
+        *)
+            printf 'Skipped: %s\n' "$mime"
+            return 0
+            ;;
+    esac
+    xdg-mime default "$desktop" "$mime"
+    current=$(xdg-mime query default "$mime")
+    if [[ $current != "$desktop" ]]; then
+        printf 'Failed to set %s -> %s (reported default: %s).\n' "$mime" "$desktop" "$current" >&2
+        return 1
+    fi
+    printf 'Set: %s -> %s\n' "$mime" "$desktop"
+}
+
+# Explicit preferences only; leave all other MIME associations alone.
+set_default sioyek sioyek.desktop application/pdf
+
+# Use explicit types: xdg-mime does not expand image/*, video/* or audio/*.
+mpv_types=(
+    image/jpeg image/png image/gif image/webp image/bmp image/tiff
+    image/avif image/heif image/heic image/jxl image/x-tga
+    video/mp4 video/mpeg video/x-matroska video/webm video/quicktime
+    video/x-msvideo video/vnd.avi video/x-ms-wmv video/x-flv video/ogg
+    video/mp2t video/3gpp video/3gpp2
+    audio/mpeg audio/mp4 audio/aac audio/flac audio/ogg audio/opus
+    audio/wav audio/x-wav audio/vnd.wave audio/x-aiff audio/x-ms-wma
+    audio/x-matroska audio/webm
+    application/ogg application/x-matroska
+    application/x-mpegurl application/vnd.apple.mpegurl audio/x-mpegurl
+)
+for mime in "${mpv_types[@]}"; do
+    set_default mpv mpv.desktop "$mime"
+done

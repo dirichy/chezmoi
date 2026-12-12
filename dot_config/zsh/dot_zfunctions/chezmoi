@@ -28,6 +28,9 @@ case $tool in
     services)
         "$source_dir/ignore/bin/dotfiles-services" "$@"
         ;;
+    mime)
+        "$source_dir/ignore/bin/dotfiles-mime" "$@"
+        ;;
     ""|help)
         print 'Usage: chezmoi x <tool> [arguments]'
         print ''
@@ -36,6 +39,7 @@ case $tool in
         print '  packages    Install missing dependencies (--check to inspect only)'
         print '  identity    Prepare device keys and join the existing password store'
         print '  services    Check and reconcile managed user services'
+        print '  mime        Set default file associations for available Linux applications'
         ;;
     *)
         print -u2 "Unknown chezmoi repository tool: $tool"
