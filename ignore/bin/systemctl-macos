@@ -4,11 +4,12 @@ set -euo pipefail
 launchctl_cmd=${SYSTEMCTL_MACOS_LAUNCHCTL:-launchctl}
 sudo_cmd=${SYSTEMCTL_MACOS_SUDO:-sudo}
 plist_buddy=${SYSTEMCTL_MACOS_PLIST_BUDDY:-/usr/libexec/PlistBuddy}
-user_scope=false
+scope=auto
 
 while (($#)); do
     case $1 in
-        --user) user_scope=true; shift ;;
+        --user) scope=user; shift ;;
+        --system) scope=system; shift ;;
         --no-pager|--no-legend|--plain|--full) shift ;;
         --) shift; break ;;
         -*) break ;;
@@ -19,17 +20,26 @@ done
 command_name=${1-}
 [[ -n $command_name ]] && shift
 
-if [[ $user_scope == true ]]; then
-    domain="gui/${SYSTEMCTL_MACOS_UID:-$(id -u)}"
-    search_dirs=${SYSTEMCTL_MACOS_SEARCH_DIRS:-"$HOME/Library/LaunchAgents:/Library/LaunchAgents:/System/Library/LaunchAgents"}
-else
-    domain=system
-    search_dirs=${SYSTEMCTL_MACOS_SEARCH_DIRS:-"/Library/LaunchDaemons:/System/Library/LaunchDaemons"}
-fi
+select_scope() {
+    user_scope=false
+    if [[ $1 == user ]]; then
+        user_scope=true
+        domain="gui/${SYSTEMCTL_MACOS_UID:-$(id -u)}"
+        search_dirs=${SYSTEMCTL_MACOS_USER_SEARCH_DIRS:-${SYSTEMCTL_MACOS_SEARCH_DIRS:-"$HOME/Library/LaunchAgents:/Library/LaunchAgents:/System/Library/LaunchAgents"}}
+    else
+        domain=system
+        search_dirs=${SYSTEMCTL_MACOS_SYSTEM_SEARCH_DIRS:-${SYSTEMCTL_MACOS_SEARCH_DIRS:-"/Library/LaunchDaemons:/System/Library/LaunchDaemons"}}
+    fi
+}
+
+select_scope "$scope"
 
 usage() {
     cat <<'EOF'
-Usage: systemctl [--user] COMMAND [OPTIONS] UNIT...
+Usage: systemctl [--user|--system] COMMAND [OPTIONS] UNIT...
+
+Without a scope option, find each unit in both user and system domains.
+If both contain the unit, specify --user or --system. Lists show both domains.
 
 Supported commands on macOS:
   list-units [PATTERN]       List loaded launchd jobs
@@ -86,6 +96,31 @@ find_plist() {
 
 job_loaded() {
     "$launchctl_cmd" print "$domain/$1" >/dev/null 2>&1
+}
+
+resolve_scope() {
+    local label=$1 user_found=false system_found=false
+    if [[ $scope != auto ]]; then
+        select_scope "$scope"
+        return 0
+    fi
+    select_scope user
+    if find_plist "$label" >/dev/null || job_loaded "$label"; then
+        user_found=true
+    fi
+    select_scope system
+    if find_plist "$label" >/dev/null || job_loaded "$label"; then
+        system_found=true
+    fi
+    if [[ $user_found == true && $system_found == true ]]; then
+        printf 'Unit %s.service exists in both domains; specify --user or --system.\n' "$label" >&2
+        return 2
+    elif [[ $user_found == true ]]; then
+        select_scope user
+    elif [[ $system_found != true ]]; then
+        printf 'Unit %s.service not found in user or system domain.\n' "$label" >&2
+        return 4
+    fi
 }
 
 job_active() {
@@ -147,19 +182,23 @@ case $command_name in
     daemon-reload)
         printf 'launchd has no daemon-reload equivalent; no action needed.\n'
         ;;
-    list-units)
-        pattern=${1-}
-        if [[ $user_scope == true ]]; then
-            "$launchctl_cmd" list | { [[ -z $pattern ]] && cat || grep -- "$pattern"; }
-        else
-            mutate_launchctl list | { [[ -z $pattern ]] && cat || grep -- "$pattern"; }
-        fi
-        ;;
-    list-unit-files)
-        list_unit_files "${1-}"
+    list-units|list-unit-files)
+        scopes=("$scope")
+        [[ $scope != auto ]] || scopes=(user system)
+        for list_scope in "${scopes[@]}"; do
+            select_scope "$list_scope"
+            [[ $scope != auto ]] || printf '# %s\n' "$domain"
+            if [[ $command_name == list-unit-files ]]; then
+                list_unit_files "${1-}"
+            else
+                pattern=${1-}
+                mutate_launchctl list | { [[ -z $pattern ]] && cat || grep -- "$pattern" || true; }
+            fi
+        done
         ;;
     status|show)
         label=$(normalize_label "${1:?unit name required}")
+        resolve_scope "$label" || exit $?
         if job_loaded "$label"; then
             [[ $command_name != status ]] || printf '● %s.service - loaded by launchd (%s)\n' "$label" "$domain"
             "$launchctl_cmd" print "$domain/$label"
@@ -171,6 +210,7 @@ case $command_name in
         ;;
     cat)
         label=$(normalize_label "${1:?unit name required}")
+        resolve_scope "$label" || exit $?
         plist=$(require_plist "$label") || exit $?
         printf '# %s\n' "$plist"
         /bin/cat -- "$plist"
@@ -179,6 +219,7 @@ case $command_name in
         quiet=false
         [[ ${1-} != --quiet && ${1-} != -q ]] || { quiet=true; shift; }
         label=$(normalize_label "${1:?unit name required}")
+        resolve_scope "$label" || exit $?
         if job_active "$label"; then
             [[ $quiet == true ]] || printf 'active\n'
         else
@@ -190,6 +231,7 @@ case $command_name in
         quiet=false
         [[ ${1-} != --quiet && ${1-} != -q ]] || { quiet=true; shift; }
         label=$(normalize_label "${1:?unit name required}")
+        resolve_scope "$label" || exit $?
         plist=$(find_plist "$label" || true)
         if [[ -z $plist ]]; then
             [[ $quiet == true ]] || printf 'not-found\n'
@@ -205,6 +247,7 @@ case $command_name in
         (($#)) || { printf '%s requires at least one unit.\n' "$command_name" >&2; exit 2; }
         for unit in "$@"; do
             label=$(normalize_label "$unit")
+            resolve_scope "$label" || exit $?
             case $command_name in
                 start) start_job "$label" ;;
                 stop) job_loaded "$label" && mutate_launchctl bootout "$domain/$label" ;;
@@ -225,6 +268,7 @@ case $command_name in
         (($#)) || { printf '%s requires at least one unit.\n' "$command_name" >&2; exit 2; }
         for unit in "$@"; do
             label=$(normalize_label "$unit")
+            resolve_scope "$label" || exit $?
             plist=$(require_plist "$label") || exit $?
             if [[ $command_name == enable ]]; then
                 mutate_launchctl enable "$domain/$label"

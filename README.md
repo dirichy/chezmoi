@@ -451,12 +451,12 @@ chezmoi x services
 
 每次 `chezmoi apply` 都会检查仓库管理的用户服务，首次安装也通过同一个 apply 流程执行。Linux 使用 `systemctl --user` 管理 Config Share、FDU Connect 和 Later；macOS 使用原生 `launchctl` 管理 Config Share、FDU Connect 和 Mihomo。期望启用但尚未启用的服务会询问是否启用并启动；配置中已经关闭但仍处于 enabled 状态的服务会询问是否停止并禁用。非交互服务协调默认只报告差异（安装入口显式使用 `--yes` 时接受调整）。也可以手动运行 `chezmoi x services --check` 做只读检查，或使用 `chezmoi x services --yes` 接受全部调整。仓库内部 helper 位于 `ignore/bin`，由 zsh 中的 `chezmoi x` wrapper 调用，不会部署到 `~/.local/bin`。Linux 上需要实例参数的 `ssh-tunnel@.service` 不参与自动协调。
 
-macOS 的交互式 zsh 还提供一个 `systemctl` 兼容 wrapper，Linux 则原样调用系统的 `systemctl`。它支持常用的 `status`、`show`、`cat`、`is-active`、`is-enabled`、`start`、`stop`、`restart`、`enable/disable --now`、`list-units` 和 `list-unit-files`；底层使用当前用户的 `gui/$UID` launchd domain。例如：
+macOS 的交互式 zsh 还提供一个 `systemctl` 兼容 wrapper，Linux 则原样调用系统的 `systemctl`。它支持常用的 `status`、`show`、`cat`、`is-active`、`is-enabled`、`start`、`stop`、`restart`、`enable/disable --now`、`list-units` 和 `list-unit-files`。macOS 上省略范围参数时，会按服务名在用户的 `gui/$UID` 和系统的 `system` launchd domain 中查找 plist 或已加载服务；同名服务在两个范围都存在时，要求显式指定 `--user` 或 `--system`。系统服务的修改操作自动使用 `sudo`；列表命令默认列出两个范围，也可以用范围参数筛选。例如：
 
 ```bash
-systemctl --user status mihomo
-systemctl --user restart config-share
-systemctl --user disable --now fdu-connect
+systemctl status mihomo
+systemctl restart config-share
+systemctl disable --now fdu-connect
 ```
 
 `daemon-reload` 在 macOS 上是带说明的 no-op。timer、socket、journal 等 systemd 专属功能不会伪装成 launchd 功能。
@@ -958,7 +958,7 @@ fcitx5-remote -r
 
 macOS reload：
 
-macOS 的 `systemctl` wrapper 将 `restart` 映射为先 `launchctl bootout`、再 `bootstrap`，重新读取磁盘上的 plist；例如 `systemctl --user restart config-share`。`daemon-reload` 仍为空操作，因为 launchd 没有无需停止服务的对应命令。
+macOS 的 `systemctl` wrapper 将 `restart` 映射为先 `launchctl bootout`、再 `bootstrap`，重新读取磁盘上的 plist；例如 `systemctl restart config-share`。`daemon-reload` 仍为空操作，因为 launchd 没有无需停止服务的对应命令。
 
 ```bash
 hs -c 'hs.reload()'
