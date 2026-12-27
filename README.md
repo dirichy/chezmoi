@@ -109,7 +109,7 @@
 - Linux 脚本安装 / 启用 greetd，但不写 `/etc/greetd/config.toml`。Hyprland 配置使用原生 Lua，需使用支持此配置格式的版本。keyd 配置保存在根镜像对应的 chezmoi source 中，通过 `chezmoi x root apply` 显式部署到 `/etc/keyd/`。
 - Linux 手机 idle 检测调用 `sudo l2ping`，需无需交互即可运行；壁纸脚本读取 `~/Pictures/wallpaper`，还需确认 hyprpaper 使用的壁纸存在。远程机器需要退出登录后仍运行 user service 时，另行配置 linger。
 - macOS 的 `desktop` 模块包含 Yabai；Fcitx5.app、AeroSpace 和 Alfred 仍需另行安装。Fcitx5 使用[官方 macOS 安装器](https://fcitx-contrib.github.io/)，目前没有 Homebrew 官方 cask。`fcitx5-remote` 链接依赖上述 app 安装位置；虎码和雾凇词典会随输入法配置跨平台通过 Git external 更新。当前 wmux 的 macOS 窗口操作使用 Yabai，`yabairc` 会调用 `sudo yabai --load-sa`。
-- 服务确认被拒绝或在非交互环境中跳过后，可在新 Zsh 中运行 `chezmoi x services --check` 检查、`chezmoi x services` 补做；其他 shell 直接运行 source 中的 `ignore/bin/dotfiles-services`。Linux 管理 config-share、FDU Connect、later；macOS 管理 config-share、FDU Connect、Mihomo。
+- 服务确认被拒绝或在非交互环境中跳过后，可在新 Zsh 中运行 `chezmoi x services --check` 检查、`chezmoi x services` 补做；其他 shell 直接运行 source 中的 `ignore/bin/dotfiles-services`。Linux 管理 config-share、FDU Connect、later 和 Sunshine；macOS 管理 config-share、FDU Connect、Mihomo。
 - 每次 apply 都检查用户服务；需要启停时询问确认，非交互环境只报告差异。也可以手动运行 `chezmoi x services`。
 - 配置共享可能包含订阅凭据，CIDR 应只允许自己的客户端访问。系统代理与 shell 代理变量需要分别配置。
 
@@ -421,19 +421,21 @@ Linux 桌面以 Hyprland 为主，入口是：
 
 - Lua 驱动的 Hyprland 配置和 keymap
 - 原生 Hyprland Lua 配置，配合 wmux 统一跨平台键位
-- Hyprpaper/Waybar/Hypridle/Sunshine/udisken 随 Hyprland 启动或重启
+- Hyprpaper/Waybar/Hypridle/udisken 随 Hyprland 启动或重启
 - NVIDIA/Wayland/Electron/Fcitx 相关环境变量
 - 针对 QQ、微信、Sioyek、mpv、pavucontrol 等窗口规则
 - `keyd.lua` 支持按当前窗口动态调整 keyd 绑定
 - 双系统配置nopasswd后可以一键切系统。需要免密sudo执行grub-reboot和reboot。
 
-Sunshine 固定捕获 `SUNSHINE` 虚拟输出，提供 `expand`、`mirror`、`reverse-mirror` 和 `only` 四种布局。空闲及应用 undo 时使用镜像：真实屏恢复为独立输出，再把虚拟屏镜像到真实屏，不占用独立的鼠标区域或工作区。Hyprland 会把虚拟屏上的工作区整体迁移回真实屏。这里不采用远处停放或空闲禁用；禁用的输出不会出现在 Wayland 输出列表中，无法被 Sunshine 的 wlr 后端枚举。
+Linux 桌面启用 Sunshine 时，服务协调脚本会询问是否启用软件包自带的用户服务 `app-dev.lizardbyte.app.Sunshine.service`。已有图形会话时同时启动服务，否则等下次进入图形会话，由 `graphical-session.target` 拉起。Hyprland 只负责显示器布局。
 
-`hl.monitor()` 只登记规则。布局控制按实际状态分阶段推进：先确认真实屏已启用且解除镜像；独立串流确认虚拟屏的分辨率、刷新率已就绪后，才禁用真实屏或设置反向镜像；恢复镜像时确认镜像关系及尺寸、缩放正确后才完成。`only` 的过渡阶段先把虚拟屏放在真实屏下方，等真实屏禁用后才移到原点；退出时先让出真实屏的位置再恢复，避免独立输出短暂重叠产生警告。Lua 控制器每 100 ms 检查，最多等待 10 秒，新请求取消旧的切换。输入校验、布局判断、重试、超时和成功后的状态保存、重载恢复都在 `sunshine.lua` 中。`sunshine_pre` 是 Lua IPC 入口，通过 `hyprctl repl` 提交请求并等待对应请求的完成状态（最长 12 秒）；不解析显示器 JSON、不重复布局判断。独立入口进程负责等待，避免阻塞 Hyprland 的事件循环。Linux apps 模块包含运行入口所需的 Lua 解释器。
+启用时 systemd 根据软件包声明的 `Alias=sunshine.service` 自动创建短名链接。日常可用 `systemctl --user status sunshine` 或 `systemctl --user restart sunshine`。禁用后可通过 `chezmoi x services` 重新启用。
 
-`output_name = SUNSHINE` 使用稳定名称，不依赖会随禁用/启用变化的 Wayland registry ID。Sunshine 在应用 prep hook 之前已有一次采集/编码器探测，因此仍需真实屏在空闲时可供探测；全部真实屏断开时的冷启动不在此方案的保证范围内。
+Sunshine 空闲时只保留实体屏。`mirror` 直接串流实体屏。`expand`、`only` 和 `reverse-mirror` 在应用 prep hook 中按客户端分辨率和刷新率创建 `SUNSHINE`。Sunshine 启动及首次连接时可用实体屏探测编码器，串流时再按 `output_name = SUNSHINE` 选屏。未连接实体屏时的冷启动没有保证。
 
-这里的恢复时机是 Sunshine 执行应用 undo hook；只断开客户端但保留应用会话时，不保证触发恢复。
+`sunshine_pre` 通过 `hyprctl repl` 提交请求并等待结果。`sunshine.lua` 先把虚拟屏放在主屏下方，确认模式生效后用 `grim` 试抓一帧并丢弃。抓取成功后，`expand` 保持双屏，`only` 禁用主屏并把虚拟屏移到原点，`reverse-mirror` 让主屏镜像虚拟屏。Moonlight 退出应用触发 undo 时，先恢复主屏为独立输出，再删除虚拟屏。仅断开连接并保留会话时，布局可能保持不变。
+
+松开 `Ctrl+Super+C` 会唤醒显示器。主屏被 `only` 禁用时，该键会重新启用主屏，保留虚拟屏并切回 `expand`。虚拟屏已消失时只恢复主屏。
 
 相关服务：
 
@@ -449,7 +451,7 @@ chezmoi x services
 
 对应 URL 为 `http://<主机地址>:18080/mihomo/config.yaml` 和 `http://<主机地址>:18080/surfingkeys/config.js`。Mihomo 入口只是指向实际配置的单文件链接，不会公开整个 `~/.config/mihomo` 目录。
 
-每次 `chezmoi apply` 都会检查仓库管理的用户服务，首次安装也通过同一个 apply 流程执行。Linux 使用 `systemctl --user` 管理 Config Share、FDU Connect 和 Later；macOS 使用原生 `launchctl` 管理 Config Share、FDU Connect 和 Mihomo。期望启用但尚未启用的服务会询问是否启用并启动；配置中已经关闭但仍处于 enabled 状态的服务会询问是否停止并禁用。非交互服务协调默认只报告差异（安装入口显式使用 `--yes` 时接受调整）。也可以手动运行 `chezmoi x services --check` 做只读检查，或使用 `chezmoi x services --yes` 接受全部调整。仓库内部 helper 位于 `ignore/bin`，由 zsh 中的 `chezmoi x` wrapper 调用，不会部署到 `~/.local/bin`。Linux 上需要实例参数的 `ssh-tunnel@.service` 不参与自动协调。
+每次 `chezmoi apply` 都会检查仓库管理的用户服务，首次安装也通过同一个 apply 流程执行。Linux 使用 `systemctl --user` 管理 Config Share、FDU Connect、Later 和 Sunshine；macOS 使用原生 `launchctl` 管理 Config Share、FDU Connect 和 Mihomo。期望启用但尚未启用的服务会询问是否启用并启动；配置中已经关闭但仍处于 enabled 状态的服务会询问是否停止并禁用。非交互服务协调默认只报告差异（安装入口显式使用 `--yes` 时接受调整）。也可以手动运行 `chezmoi x services --check` 做只读检查，或使用 `chezmoi x services --yes` 接受全部调整。仓库内部 helper 位于 `ignore/bin`，由 zsh 中的 `chezmoi x` wrapper 调用，不会部署到 `~/.local/bin`。Linux 上需要实例参数的 `ssh-tunnel@.service` 不参与自动协调。
 
 macOS 的交互式 zsh 还提供一个 `systemctl` 兼容 wrapper，Linux 则原样调用系统的 `systemctl`。它支持常用的 `status`、`show`、`cat`、`is-active`、`is-enabled`、`start`、`stop`、`restart`、`enable/disable --now`、`list-units` 和 `list-unit-files`。macOS 上省略范围参数时，会按服务名在用户的 `gui/$UID` 和系统的 `system` launchd domain 中查找 plist 或已加载服务；同名服务在两个范围都存在时，要求显式指定 `--user` 或 `--system`。系统服务的修改操作自动使用 `sudo`；列表命令默认列出两个范围，也可以用范围参数筛选。例如：
 

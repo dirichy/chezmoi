@@ -10,7 +10,7 @@ M.config = {
 ---@param m HL.Monitor?
 local function valid_monitor(m)
 	-- Some monitor will give wrong information after dpms on, meanwhile give an empty description.
-	return m and m.id ~= -1 and #m.description > 0
+	return m and m.name ~= "SUNSHINE" and m.id ~= -1 and #m.description > 0
 end
 function M.get_physic_monitor(callback, max_try)
 	max_try = max_try or 30

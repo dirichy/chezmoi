@@ -4,6 +4,7 @@
 service_calls="$tmp_dir/dotfiles-service-calls"
 : >"$service_calls"
 DOTFILES_OS=Linux \
+DOTFILES_SUNSHINE_ENABLED=true \
 DOTFILES_MIHOMO_ENABLED=true \
 DOTFILES_SYSTEMCTL="$tests_dir/mock-bin/systemctl" \
 DOTFILES_SERVICES_TEST=1 \
@@ -21,6 +22,8 @@ grep -Fq 'systemctl <--user> <enable> <--now> <later.service>' "$service_calls" 
 if grep -Fq '<config-share.service>' "$service_calls"; then
     fail 'service reconciler must not change services already in the expected state'
 fi
+grep -Fq 'systemctl <--user> <enable> <app-dev.lizardbyte.app.Sunshine.service>' "$service_calls" \
+    || fail 'Sunshine waits for a graphical session when enabled outside the desktop'
 pass 'service reconciler applies only required state changes'
 
 mac_service_home="$tmp_dir/mac-service-home"

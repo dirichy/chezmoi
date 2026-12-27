@@ -11,6 +11,7 @@ if [[ -x $service_helper ]]; then
     DOTFILES_CONFIG_SHARE_MODE={{ if hasKey . "configShare" }}{{ default "none" .configShare.mode | quote }}{{ else }}none{{ end }} \
     DOTFILES_FDU_CONNECT={{ .features.fduConnect | quote }} \
     DOTFILES_CLI_ENABLED={{ .features.cli | quote }} \
+    DOTFILES_SUNSHINE_ENABLED={{ and .features.linuxDesktop .apps.sunshine.enabled | quote }} \
     DOTFILES_MIHOMO_ENABLED={{ .apps.mihomo.enabled | quote }} \
         "$service_helper" ${args[@]+"${args[@]}"} || printf 'Warning: user service reconciliation failed.\n' >&2
 fi

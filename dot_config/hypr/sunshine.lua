@@ -4,6 +4,7 @@ local monitor = require("monitor")
 local OUTPUT = "SUNSHINE"
 local physical_output = monitor.config.output
 local transition_timer
+local capture_ok
 -- Avoid reusing an outstanding client's ID when the Lua config is reloaded.
 local request_id = math.random(1, 2147483647)
 local state_file = os.getenv("XDG_RUNTIME_DIR") .. "/hypr-sunshine-command"
@@ -59,15 +60,8 @@ local function stream_spec(source, width, height, rate, only)
 	}
 end
 
-local function mirror_spec(source)
-	return {
-		output = OUTPUT,
-		disabled = false,
-		mode = ("%dx%d@%s"):format(source.width, source.height, source.refresh_rate),
-		position = ("%dx%d"):format(source.x, source.y),
-		scale = source.scale,
-		mirror = physical_output,
-	}
+local function remove_output()
+	hl.exec_cmd("hyprctl output remove " .. OUTPUT)
 end
 
 local function stream_ready(output, width, height, rate)
@@ -75,6 +69,14 @@ local function stream_ready(output, width, height, rate)
 		and output.width == width
 		and output.height == height
 		and math.abs(output.refresh_rate - rate) < 0.1
+end
+
+-- A headless monitor can exist in Hyprland without a wl_output global.
+-- Probe screencopy outside the compositor and discard the frame.
+function M.capture_result(id, ok)
+	if id == request_id then
+		capture_ok = ok
+	end
 end
 
 -- Monitor rules apply asynchronously. Each phase waits for actual state before
@@ -87,12 +89,14 @@ local function change_layout(mode, width, height, rate, on_done)
 	local attempts = 0
 	local phase = "physical"
 	request_id = request_id + 1
+	capture_ok = nil
 	M.status = "pending"
 	M.error = nil
 	local staging_position
 	local source = get_output(physical_output)
 	local output = get_output(OUTPUT)
-	if source and independent(output) and (not source.enabled or source.is_mirror) then
+	local wake = source and not source.enabled
+	if source and independent(output) and (wake or source.is_mirror) then
 		-- Leave room for the real output before restoring it at its normal
 		-- position. Otherwise "only" -> reset briefly overlaps two outputs.
 		local spec = stream_spec(source, output.width, output.height, output.refresh_rate, false)
@@ -108,28 +112,54 @@ local function change_layout(mode, width, height, rate, on_done)
 		local source = get_output(physical_output)
 		local output = get_output(OUTPUT)
 		local done = false
-		if phase == "separate" and independent(output)
-			and ("%dx%d"):format(output.x, output.y) == staging_position then
-			hl.monitor(physical_spec())
-			phase = "physical"
-		elseif phase == "physical" and independent(source) and output then
-			if mode == "mirror" then
-				hl.monitor(mirror_spec(source))
-			else
-				-- Keep both outputs apart until the real one is actually disabled.
-				hl.monitor(stream_spec(source, width, height, rate, false))
+		if phase == "separate" then
+			-- A missing or stuck virtual output must not prevent recovery.
+			if not independent(output) or attempts >= 10
+				or ("%dx%d"):format(output.x, output.y) == staging_position then
+				hl.monitor(physical_spec())
+				phase = "physical"
 			end
-			phase = "virtual"
-		elseif phase == "virtual" then
-			if mode == "mirror" and independent(source) then
-				done = mirrors(output, source)
-					and output.width == source.width and output.height == source.height
-					and output.scale == source.scale
-				if not done then
-					-- Re-submit if the compositor missed a mirror while reconnecting.
-					hl.monitor(mirror_spec(source))
+		elseif phase == "physical" and independent(source) then
+			if wake or not source.dpms_status then
+				hl.dispatch(hl.dsp.dpms({ action = "on" }))
+				wake = false
+				phase = "wake"
+			elseif mode == "mirror" then
+				-- Old configurations left a mirrored output. hyprctl can
+				-- only remove it once it is independent again.
+				if not output then
+					done = true
+				elseif not independent(output) then
+					hl.monitor(stream_spec(source, source.width, source.height, source.refresh_rate, false))
+					phase = "unmirror"
+				else
+					remove_output()
+					phase = "remove"
 				end
-			elseif stream_ready(output, width, height, rate) and independent(source) then
+			else
+				hl.monitor(stream_spec(source, width, height, rate, false))
+				if not output then
+					hl.exec_cmd("hyprctl output create headless " .. OUTPUT)
+				end
+				phase = "virtual"
+			end
+		elseif phase == "wake" and independent(source) and source.dpms_status then
+			phase = "physical"
+		elseif phase == "unmirror" and independent(source) and independent(output) then
+			remove_output()
+			phase = "remove"
+		elseif phase == "remove" then
+			done = independent(source) and not output
+		elseif phase == "virtual" then
+			if stream_ready(output, width, height, rate) and independent(source) then
+				hl.exec_cmd(("ok=false; timeout 3s grim -o %s -t ppm /dev/null && ok=true; "
+					.. 'hyprctl repl "hl.sunshine.capture_result(%d,$ok)"'):format(OUTPUT, request_id))
+				phase = "capture"
+			end
+		elseif phase == "capture" then
+			if capture_ok == false then
+				M.error = "Wayland screencopy failed for " .. OUTPUT
+			elseif capture_ok and independent(source) and stream_ready(output, width, height, rate) then
 				if mode == "expand" then
 					done = true
 				elseif mode == "only" then
@@ -157,7 +187,7 @@ local function change_layout(mode, width, height, rate, on_done)
 				and output.x == 0 and output.y == 0
 		end
 
-		if done or attempts >= 100 then
+		if done or M.error or attempts >= 100 then
 			transition_timer:set_enabled(false)
 			transition_timer = nil
 			M.status = done and "ready" or "error"
@@ -168,9 +198,13 @@ local function change_layout(mode, width, height, rate, on_done)
 					M.error = tostring(err)
 				end
 			else
-				M.error = mode .. " transition timed out at " .. phase
+				M.error = M.error or mode .. " transition timed out at " .. phase
 			end
 			if M.error then
+				hl.monitor(physical_spec())
+				if independent(source) and source.dpms_status and independent(output) and phase ~= "remove" then
+					remove_output()
+				end
 				print("Sunshine: " .. M.error)
 			end
 		end
@@ -252,17 +286,22 @@ end
 
 M.reset = M.mirror
 
-function M.setup()
-	if hl.g.is_start then
-		-- Register the idle mirror before creating the output to avoid an
-		-- unnecessary independent workspace during startup.
-		local source = get_output(physical_output)
-		if source then
-			hl.monitor(mirror_spec(source))
+-- DPMS alone cannot wake a disabled connector. Keep the stream alive
+-- as an extended desktop and persist the new layout across reloads.
+function M.wake_physical()
+	local source = get_output(physical_output)
+	if source and not source.enabled then
+		local output = get_output(OUTPUT)
+		if independent(output) then
+			return M.expand(output.width, output.height, output.refresh_rate)
 		end
-		hl.exec_cmd("hyprctl output create headless " .. OUTPUT)
+		return M.reset()
+	end
+end
+
+function M.setup()
+	if hl.g.is_start or not get_output(OUTPUT) then
 		M.reset()
-		hl.exec_cmd("systemctl --user start app-dev.lizardbyte.app.Sunshine")
 	else
 		M.restore()
 	end

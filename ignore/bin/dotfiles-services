@@ -76,14 +76,20 @@ prepare_systemd_change() {
 
 reconcile_systemd() {
     local unit=$1 desired=$2 require_active=$3 enabled active
+    local -a enable_args=(--now)
+    local enable_action="Enable and start"
+    if [[ $require_active == on-session ]]; then
+        enable_args=()
+        enable_action="Enable"
+    fi
     enabled=$(systemd_enabled_state "$unit")
     if [[ $desired == true ]]; then
         if ! systemd_is_enabled "$enabled"; then
             pending_count=$((pending_count + 1))
             printf '%s should be enabled (currently %s).\n' "$unit" "${enabled:-unknown}"
-            if confirm "Enable and start $unit?"; then
+            if confirm "$enable_action $unit?"; then
                 prepare_systemd_change
-                "$systemctl_cmd" --user enable --now "$unit"
+                "$systemctl_cmd" --user enable "${enable_args[@]}" "$unit"
                 change_count=$((change_count + 1))
             fi
             return
@@ -167,6 +173,13 @@ if [[ $platform == Linux ]]; then
     reconcile_systemd fdu-connect.service "$fdu_desired" true
     reconcile_systemd later.path "$later_desired" true
     reconcile_systemd later.service "$later_desired" false
+    sunshine_enabled=${DOTFILES_SUNSHINE_ENABLED:-}
+    [[ -n $sunshine_enabled ]] || sunshine_enabled=$(template_value '{{ and .features.linuxDesktop .apps.sunshine.enabled }}')
+    sunshine_active=on-session
+    if [[ $(systemd_active_state graphical-session.target) == active ]]; then
+        sunshine_active=true
+    fi
+    reconcile_systemd app-dev.lizardbyte.app.Sunshine.service "$sunshine_enabled" "$sunshine_active"
 else
     launchd_domain="gui/$(id -u)"
     launch_agents=${service_home}/Library/LaunchAgents

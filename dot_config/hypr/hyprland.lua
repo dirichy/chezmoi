@@ -261,10 +261,12 @@ local sys_keymap = {
 		end, { timeout = 1000, type = "oneshot" })
 	end,
 	c = function()
+		if hl.sunshine then
+			hl.sunshine.wake_physical()
+		end
 		hl.dispatch(hl.dsp.dpms({ action = "on" }))
 		hl.exec_cmd("ddcutil setvcp 62 100")
 	end,
-	-- c = hl.util.dpms_on,
 }
 for key, cmd in pairs(sys_keymap) do
 	kmap.bind(key, sysmod, cmd, nil, nil, { release = true })
